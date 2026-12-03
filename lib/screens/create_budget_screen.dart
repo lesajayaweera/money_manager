@@ -14,6 +14,7 @@ import '../providers/salary_plan_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
 import 'categories_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class CreateBudgetScreen extends StatefulWidget {
   /// If non-null, we're editing an existing budget.
@@ -205,7 +206,7 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
                 const SizedBox(height: 14),
                 Text(
                   'Discard changes?',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                     color: textPrimary,
@@ -216,7 +217,7 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
                   toParent
                       ? 'Going back will discard all the budget\nand category allocations you entered.'
                       : 'Going back will discard the category\nallocations you entered on this step.',
-                  style: GoogleFonts.poppins(fontSize: 13, color: textSub),
+                  style: GoogleFonts.inter(fontSize: 13, color: textSub),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
@@ -233,7 +234,7 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
                               BorderSide(color: textSub.withValues(alpha: 0.3)),
                         ),
                         child: Text('Keep editing',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                                 fontWeight: FontWeight.w600,
                                 color: textPrimary)),
                       ),
@@ -251,7 +252,7 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
                           elevation: 0,
                         ),
                         child: Text('Discard',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                                 fontWeight: FontWeight.w600)),
                       ),
                     ),
@@ -330,7 +331,7 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
             const Icon(Icons.check_circle_rounded,
                 color: Colors.white, size: 20),
             const SizedBox(width: 10),
-            Text('Budget saved!', style: GoogleFonts.poppins(fontSize: 14)),
+            Text('Budget saved!', style: GoogleFonts.inter(fontSize: 14)),
           ]),
           backgroundColor: AppColors.primary,
           behavior: SnackBarBehavior.floating,
@@ -351,7 +352,7 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
   void _showSnack(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg, style: GoogleFonts.poppins(fontSize: 14)),
+        content: Text(msg, style: GoogleFonts.inter(fontSize: 14)),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -382,14 +383,15 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: textPrimary),
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded, color: textPrimary),
           onPressed: _handleBack,
         ),
         title: Column(
           children: [
             Text(
               widget.existing != null ? 'Edit Budget' : 'Create Budget',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
                 color: textPrimary,
@@ -397,7 +399,7 @@ class _CreateBudgetScreenState extends State<CreateBudgetScreen> {
             ),
             Text(
               'Step ${_step + 1} of 3',
-              style: GoogleFonts.poppins(fontSize: 12, color: textSub),
+              style: GoogleFonts.inter(fontSize: 12, color: textSub),
             ),
           ],
         ),
@@ -513,7 +515,7 @@ class _Step1 extends StatelessWidget {
           const SizedBox(height: 24),
           Text(
             'Set Your Monthly Budget',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 22,
               fontWeight: FontWeight.w700,
               color: textPrimary,
@@ -523,7 +525,7 @@ class _Step1 extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             'This helps you track your spending\nand reach your goals.',
-            style: GoogleFonts.poppins(fontSize: 14, color: textSub),
+            style: GoogleFonts.inter(fontSize: 14, color: textSub),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 32),
@@ -533,7 +535,7 @@ class _Step1 extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               'Monthly Budget Amount',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: textPrimary,
@@ -553,7 +555,7 @@ class _Step1 extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(
                     currencySymbol,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: textPrimary,
@@ -567,14 +569,14 @@ class _Step1 extends StatelessWidget {
                     keyboardType:
                         const TextInputType.numberWithOptions(decimal: false),
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w600,
                       color: textPrimary,
                     ),
                     decoration: InputDecoration(
                       hintText: '0',
-                      hintStyle: GoogleFonts.poppins(color: textSub),
+                      hintStyle: GoogleFonts.inter(color: textSub),
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 14),
@@ -591,7 +593,7 @@ class _Step1 extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               'Starts From',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: textPrimary,
@@ -631,7 +633,7 @@ class _Step1 extends StatelessWidget {
                   Expanded(
                     child: Text(
                       DateFormat('dd MMMM yyyy').format(startDate),
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
                         color: textPrimary,
@@ -652,7 +654,7 @@ class _Step1 extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Repeats every month until you change it.',
-                  style: GoogleFonts.poppins(fontSize: 12, color: textSub),
+                  style: GoogleFonts.inter(fontSize: 12, color: textSub),
                 ),
               ),
             ],
@@ -664,7 +666,7 @@ class _Step1 extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               "Warn me when I've spent",
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: textPrimary,
@@ -689,7 +691,7 @@ class _Step1 extends StatelessWidget {
                 child: Text(
                   '$alertPercent%',
                   textAlign: TextAlign.right,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
                     color: AppColors.primary,
@@ -702,7 +704,7 @@ class _Step1 extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: Text(
               'of the budget or a category limit.',
-              style: GoogleFonts.poppins(fontSize: 12, color: textSub),
+              style: GoogleFonts.inter(fontSize: 12, color: textSub),
             ),
           ),
           const SizedBox(height: 32),
@@ -764,7 +766,7 @@ class _Step2 extends StatelessWidget {
               children: [
                 Text(
                   'Set Budget by Category',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 20,
                     fontWeight: FontWeight.w700,
                     color: textPrimary,
@@ -773,7 +775,7 @@ class _Step2 extends StatelessWidget {
                 const SizedBox(height: 4),
                 Text(
                   'Tap a category to set its allocation.',
-                  style: GoogleFonts.poppins(fontSize: 13, color: textSub),
+                  style: GoogleFonts.inter(fontSize: 13, color: textSub),
                 ),
                 const SizedBox(height: 12),
                 // UX5: Progress summary pill
@@ -816,7 +818,7 @@ class _Step2 extends StatelessWidget {
                                     ? 'No categories set yet'
                                     : '$allocatedCount ${allocatedCount == 1 ? 'category' : 'categories'} allocated',
                             maxLines: 2,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: isOverBudget
@@ -834,7 +836,7 @@ class _Step2 extends StatelessWidget {
                                 '${CurrencyFormatter.format(unallocated, symbol: currencySymbol)} left',
                                 maxLines: 1,
                                 softWrap: false,
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
                                   color: AppColors.primary,
@@ -850,17 +852,7 @@ class _Step2 extends StatelessWidget {
 
                 // Category rows
                 Container(
-                  decoration: BoxDecoration(
-                    color: surfaceColor,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
+                  decoration: AppUi.cardDecoration(context),
                   child: Column(
                     children: () {
                       // Build display from the allocations map keys, which
@@ -934,7 +926,7 @@ class _Step2 extends StatelessWidget {
                                         meta.name,
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.poppins(
+                                        style: GoogleFonts.inter(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w500,
                                           color: textPrimary,
@@ -952,7 +944,7 @@ class _Step2 extends StatelessWidget {
                                               symbol: currencySymbol),
                                           maxLines: 1,
                                           softWrap: false,
-                                          style: GoogleFonts.poppins(
+                                          style: GoogleFonts.inter(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w600,
                                             color: amount > 0
@@ -972,7 +964,7 @@ class _Step2 extends StatelessWidget {
                                           '${catPct.toStringAsFixed(1)}%',
                                           maxLines: 1,
                                           softWrap: false,
-                                          style: GoogleFonts.poppins(
+                                          style: GoogleFonts.inter(
                                             fontSize: 12,
                                             color: textSub,
                                           ),
@@ -1042,7 +1034,7 @@ class _Step2 extends StatelessWidget {
                             'Manage Categories',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: AppColors.primary,
@@ -1087,7 +1079,7 @@ class _Step2 extends StatelessWidget {
                           children: [
                             Text(
                               'Total Budget',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: textPrimary,
@@ -1099,7 +1091,7 @@ class _Step2 extends StatelessWidget {
                                 'Over by ${CurrencyFormatter.format(_totalAllocated - totalBudget, symbol: currencySymbol)}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                   color: AppColors.expense,
@@ -1119,7 +1111,7 @@ class _Step2 extends StatelessWidget {
                                 symbol: currencySymbol),
                             maxLines: 1,
                             softWrap: false,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
                               color: isOverBudget
@@ -1145,7 +1137,7 @@ class _Step2 extends StatelessWidget {
                           Text(
                             '${pct.toStringAsFixed(0)}%',
                             maxLines: 1,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: isOverBudget
@@ -1219,7 +1211,7 @@ class _Step2 extends StatelessWidget {
                 Expanded(
                   child: Text(
                     meta.name,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                       color: textPrimary,
@@ -1264,7 +1256,7 @@ class _Step2 extends StatelessWidget {
                           isOver
                               ? 'Exceeds by ${CurrencyFormatter.format(entered - available, symbol: currencySymbol)}'
                               : 'Available: ${CurrencyFormatter.format(remaining, symbol: currencySymbol)}',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color:
@@ -1283,7 +1275,7 @@ class _Step2 extends StatelessWidget {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: false),
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: isOver ? AppColors.expense : textPrimary,
@@ -1291,16 +1283,16 @@ class _Step2 extends StatelessWidget {
                   onChanged: (_) => setDialogState(() {}),
                   decoration: InputDecoration(
                     hintText: '0',
-                    hintStyle: GoogleFonts.poppins(color: textSub),
+                    hintStyle: GoogleFonts.inter(color: textSub),
                     labelText: 'Allocated Amount',
-                    labelStyle: GoogleFonts.poppins(
+                    labelStyle: GoogleFonts.inter(
                       color: isOver ? AppColors.expense : textSub,
                       fontSize: 13,
                     ),
                     errorText: isOver
                         ? 'Amount exceeds total budget of ${CurrencyFormatter.format(totalBudget, symbol: currencySymbol)}'
                         : null,
-                    errorStyle: GoogleFonts.poppins(fontSize: 11),
+                    errorStyle: GoogleFonts.inter(fontSize: 11),
                     errorMaxLines: 2,
                     border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12)),
@@ -1338,7 +1330,7 @@ class _Step2 extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 4),
                   child: Text(
                     'Max for this category: ${CurrencyFormatter.format(available, symbol: currencySymbol)}',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 11,
                       color: textSub,
                     ),
@@ -1356,14 +1348,14 @@ class _Step2 extends StatelessWidget {
                   },
                   child: Text(
                     'Clear',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         color: AppColors.expense, fontWeight: FontWeight.w600),
                   ),
                 ),
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
                 child:
-                    Text('Cancel', style: GoogleFonts.poppins(color: textSub)),
+                    Text('Cancel', style: GoogleFonts.inter(color: textSub)),
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
@@ -1382,7 +1374,7 @@ class _Step2 extends StatelessWidget {
                         Navigator.pop(ctx);
                       },
                 child: Text('Set',
-                    style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
               ),
             ],
           );
@@ -1445,7 +1437,7 @@ class _Step3 extends StatelessWidget {
                 const SizedBox(height: 24),
                 Text(
                   'Review Your Budget',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 22,
                     fontWeight: FontWeight.w700,
                     color: textPrimary,
@@ -1454,7 +1446,7 @@ class _Step3 extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(
                   'Review your budget details before\nwe save it.',
-                  style: GoogleFonts.poppins(fontSize: 14, color: textSub),
+                  style: GoogleFonts.inter(fontSize: 14, color: textSub),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
@@ -1462,17 +1454,7 @@ class _Step3 extends StatelessWidget {
                 // Summary card
                 Container(
                   width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: surfaceColor,
-                    borderRadius: BorderRadius.circular(16),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-                        blurRadius: 10,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
+                  decoration: AppUi.cardDecoration(context),
                   child: Column(
                     children: [
                       _ReviewRow(
@@ -1565,7 +1547,7 @@ class _Step3 extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       'Spending in other categories still counts toward your monthly budget.',
-                      style: GoogleFonts.poppins(fontSize: 12, color: textSub),
+                      style: GoogleFonts.inter(fontSize: 12, color: textSub),
                       textAlign: TextAlign.center,
                     ),
                   ],
@@ -1623,7 +1605,7 @@ class _ReviewRow extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(fontSize: 14, color: textSub),
+                  style: GoogleFonts.inter(fontSize: 14, color: textSub),
                 ),
               ),
               const SizedBox(width: 8),
@@ -1635,7 +1617,7 @@ class _ReviewRow extends StatelessWidget {
                     value,
                     maxLines: 1,
                     softWrap: false,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: valueColor,
@@ -1697,7 +1679,7 @@ class _BottomButtonRow extends StatelessWidget {
                 ),
                 child: Text(
                   'Back',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontWeight: FontWeight.w600,
                     fontSize: 15,
                     color: textSub,
@@ -1747,7 +1729,7 @@ class _PrimaryButton extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 16,
             fontWeight: FontWeight.w600,
             color: Colors.white,
@@ -1794,13 +1776,6 @@ class _WalletIllustration extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.primary,
               borderRadius: BorderRadius.circular(18),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withOpacity(0.35),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
             ),
           ),
           // Wallet flap
@@ -1965,13 +1940,6 @@ class _ReviewIllustration extends StatelessWidget {
             decoration: BoxDecoration(
               color: AppColors.primary,
               borderRadius: BorderRadius.circular(14),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withOpacity(0.3),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
             ),
           ),
           // Clipboard top clip
@@ -2019,13 +1987,6 @@ class _ReviewIllustration extends StatelessWidget {
               decoration: BoxDecoration(
                 color: AppColors.primary,
                 shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primary.withOpacity(0.4),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
               child: const Icon(Icons.gps_fixed_rounded,
                   color: Colors.white, size: 26),

@@ -11,6 +11,7 @@ import '../providers/wallet_provider.dart';
 import 'add_edit_wallet_screen.dart';
 import 'transfer_money_screen.dart';
 import 'transaction_history_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class WalletDetailScreen extends StatefulWidget {
   final WalletModel wallet;
@@ -141,7 +142,8 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_rounded,
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded,
               color:
                   Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
               size: 20),
@@ -149,9 +151,9 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
         ),
         title: Text(
           'Wallet Details',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color:
                 Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
           ),
@@ -192,17 +194,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
             // ── Wallet Header Card ──────────────────────────────────────
             Container(
               padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
+              decoration: AppUi.cardDecoration(context),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -228,7 +220,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                                 _wallet.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
                                   color: Theme.of(context)
@@ -262,7 +254,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                                   const SizedBox(width: 4),
                                   Text(
                                     _wallet.status.displayName,
-                                    style: GoogleFonts.poppins(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
                                       color: _wallet.status.color,
@@ -278,7 +270,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                           _wallet.type.displayName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 13,
                             color:
                                 Theme.of(context).textTheme.bodyMedium?.color ??
@@ -294,7 +286,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                                 symbol: settings.currencySymbol),
                             maxLines: 1,
                             softWrap: false,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 26,
                               fontWeight: FontWeight.w800,
                               color: Theme.of(context)
@@ -359,7 +351,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
               children: [
                 Text(
                   'Recent Transactions',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: Theme.of(context).textTheme.titleLarge?.color ??
@@ -374,7 +366,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                   },
                   child: Text(
                     'View All',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppColors.primary,
@@ -394,7 +386,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                 child: Center(
                   child: Text(
                     'No transactions yet',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 14,
                       color: Theme.of(context).textTheme.bodyMedium?.color ??
                           Colors.white,
@@ -404,17 +396,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
               )
             else
               Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
+                decoration: AppUi.cardDecoration(context),
                 child: ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -456,7 +438,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                     'Transfer Money',
                     maxLines: 1,
                     softWrap: false,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -484,7 +466,7 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                     'Edit Wallet',
                     maxLines: 1,
                     softWrap: false,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                     ),
@@ -528,17 +510,7 @@ class _StatMiniCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppUi.cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -554,7 +526,7 @@ class _StatMiniCard extends StatelessWidget {
           const SizedBox(height: 10),
           Text(
             label,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 10,
               color:
                   Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
@@ -571,7 +543,7 @@ class _StatMiniCard extends StatelessWidget {
               value,
               maxLines: 1,
               softWrap: false,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).textTheme.titleLarge?.color ??
@@ -639,7 +611,7 @@ class _TxTile extends StatelessWidget {
               children: [
                 Text(
                   tx.displayTitle,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: Theme.of(context).textTheme.titleLarge?.color ??
@@ -649,7 +621,7 @@ class _TxTile extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   CurrencyFormatter.relativeDate(tx.date),
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 12,
                     color: Theme.of(context).textTheme.bodyMedium?.color ??
                         Colors.white,
@@ -664,7 +636,7 @@ class _TxTile extends StatelessWidget {
               Text(
                 CurrencyFormatter.formatWithSign(tx.signedAmount,
                     symbol: currencySymbol),
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
                   color: isIncome ? AppColors.income : AppColors.expense,
@@ -673,7 +645,7 @@ class _TxTile extends StatelessWidget {
               const SizedBox(height: 2),
               Text(
                 tx.walletName,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 11,
                   color: Theme.of(context).textTheme.bodySmall?.color ??
                       Colors.white,

@@ -47,7 +47,7 @@ class SmsMessageCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   'Captured bank SMS',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: textColor,
@@ -62,7 +62,7 @@ class SmsMessageCard extends StatelessWidget {
                 ),
                 child: Text(
                   label,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 9,
                     fontWeight: FontWeight.w700,
                     color: accent,
@@ -74,7 +74,7 @@ class SmsMessageCard extends StatelessWidget {
           const SizedBox(height: 3),
           Text(
             'From ${draft.sender} · ${draft.bank}',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 11,
               fontWeight: FontWeight.w600,
               color: hintColor,
@@ -115,7 +115,7 @@ class SmsMessageCard extends StatelessWidget {
                   isLegacyDraft
                       ? 'Original message is not available for this older draft — showing the privacy-redacted version.'
                       : 'Read the message, then confirm the transaction type below. Stored only on this device.',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 10,
                     height: 1.4,
                     fontWeight: FontWeight.w600,

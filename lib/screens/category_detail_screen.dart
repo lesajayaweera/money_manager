@@ -7,6 +7,7 @@ import '../models/category_model.dart';
 import '../providers/category_provider.dart';
 import 'add_edit_category_screen.dart';
 import 'customize_category_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class CategoryDetailScreen extends StatefulWidget {
   final AppCategory category;
@@ -33,14 +34,14 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Remove Category',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
               fontWeight: FontWeight.w700,
               color: Theme.of(context).textTheme.titleLarge?.color ??
                   Colors.white),
         ),
         content: Text(
           'Are you sure you want to remove "${_category.name}"? This cannot be undone.',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
               fontSize: 14,
               color: Theme.of(context).textTheme.bodyMedium?.color ??
                   Colors.white),
@@ -49,7 +50,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
           TextButton(
             onPressed: () => Navigator.pop(ctx),
             child: Text('Cancel',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     color: Theme.of(context).textTheme.bodyMedium?.color ??
                         Colors.white)),
           ),
@@ -60,7 +61,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
               Navigator.pop(context);
             },
             child: Text('Remove',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     color: AppColors.expense, fontWeight: FontWeight.w600)),
           ),
         ],
@@ -101,14 +102,15 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back,
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded,
               color: Theme.of(context).textTheme.titleLarge?.color ??
                   Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Category Details',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
             color:
@@ -159,7 +161,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                                 _category.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w700,
                                   color: Theme.of(context)
@@ -181,7 +183,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                               : 'Custom Category',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 13,
                             color:
                                 Theme.of(context).textTheme.bodyMedium?.color ??
@@ -291,7 +293,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                 ),
                 child: Text(
                   'Save Changes',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),
@@ -306,7 +308,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                 onPressed: _showDeleteDialog,
                 child: Text(
                   'Remove Category',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
                     color: AppColors.expense,
@@ -349,7 +351,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
             ListTile(
               leading: Icon(Icons.edit_rounded, color: AppColors.primary),
               title: Text('Edit Category',
-                  style: GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
               onTap: () {
                 Navigator.pop(context);
                 _editCategory();
@@ -358,7 +360,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
             ListTile(
               leading: Icon(Icons.palette_rounded, color: AppColors.primary),
               title: Text('Customize Icon & Color',
-                  style: GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                  style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
               onTap: () {
                 Navigator.pop(context);
                 _openCustomize();
@@ -369,7 +371,7 @@ class _CategoryDetailScreenState extends State<CategoryDetailScreen> {
                 leading: const Icon(Icons.delete_outline_rounded,
                     color: AppColors.expense),
                 title: Text('Remove Category',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         color: AppColors.expense, fontWeight: FontWeight.w500)),
                 onTap: () {
                   Navigator.pop(context);
@@ -399,7 +401,7 @@ class _TypeBadge extends StatelessWidget {
       ),
       child: Text(
         isExpense ? 'Expense' : 'Income',
-        style: GoogleFonts.poppins(
+        style: GoogleFonts.inter(
           fontSize: 11,
           fontWeight: FontWeight.w600,
           color: Colors.white,
@@ -434,7 +436,7 @@ class _DetailRow extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 14,
                   color: Theme.of(context).textTheme.titleLarge?.color ??
                       Colors.white,
@@ -452,7 +454,7 @@ class _DetailRow extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         color: valueColor ??
                             Theme.of(context).textTheme.bodyMedium?.color ??
@@ -492,7 +494,7 @@ class _IconColorRow extends StatelessWidget {
           children: [
             Text(
               'Icon & Color',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 14,
                 color: Theme.of(context).textTheme.titleLarge?.color ??
                     Colors.white,

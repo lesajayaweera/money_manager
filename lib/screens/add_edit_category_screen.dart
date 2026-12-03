@@ -5,6 +5,7 @@ import '../core/constants/app_colors.dart';
 import '../models/category_model.dart';
 import '../providers/category_provider.dart';
 import 'customize_category_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class AddEditCategoryScreen extends StatefulWidget {
   final CategoryType initialType;
@@ -103,14 +104,15 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back,
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded,
               color: Theme.of(context).textTheme.titleLarge?.color ??
                   Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           isEditing ? 'Edit Category' : 'Add Category',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
             color:
@@ -152,7 +154,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                           textAlign: TextAlign.center,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color:
@@ -172,7 +174,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                             _type == CategoryType.expense
                                 ? 'Expense'
                                 : 'Income',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color: Colors.white,
@@ -185,7 +187,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                   const SizedBox(height: 8),
                   Text(
                     'Preview',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 12,
                       color: Theme.of(context).textTheme.bodyMedium?.color ??
                           Colors.white,
@@ -205,7 +207,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                   TextFormField(
                     controller: _nameCtrl,
                     onChanged: (_) => setState(() {}),
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 15,
                         color: Theme.of(context).textTheme.titleLarge?.color ??
                             Colors.white),
@@ -243,7 +245,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                               'Choose icon',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                   fontSize: 14,
                                   color: Theme.of(context)
                                           .textTheme
@@ -281,7 +283,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                               '#${_selectedColor.toARGB32().toRadixString(16).toUpperCase().substring(2)}',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                   fontSize: 14,
                                   color: Theme.of(context)
                                           .textTheme
@@ -309,7 +311,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                   TextFormField(
                     controller: _noteCtrl,
                     maxLines: 3,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 14,
                         color: Theme.of(context).textTheme.titleLarge?.color ??
                             Colors.white),
@@ -339,7 +341,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
                             )
                           : Text(
                               'Save Category',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w600,
                               ),
@@ -380,7 +382,7 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
 
   InputDecoration _inputDecor(String hint) => InputDecoration(
         hintText: hint,
-        hintStyle: GoogleFonts.poppins(
+        hintStyle: GoogleFonts.inter(
             color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white,
             fontSize: 14),
         filled: true,
@@ -416,7 +418,7 @@ class _FormLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: GoogleFonts.poppins(
+      style: GoogleFonts.inter(
         fontSize: 13,
         fontWeight: FontWeight.w500,
         color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -500,7 +502,7 @@ class _ToggleBtn extends StatelessWidget {
           alignment: Alignment.center,
           child: Text(
             label,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 13,
               fontWeight: FontWeight.w600,
               color: isActive

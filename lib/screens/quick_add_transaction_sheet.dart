@@ -11,6 +11,7 @@ import '../providers/wallet_provider.dart';
 import '../providers/settings_provider.dart';
 import 'add_transaction_screen.dart';
 import 'add_edit_category_screen.dart';
+import '../widgets/ui_kit.dart';
 
 /// Call this to show the quick-add bottom sheet.
 Future<void> showQuickAddSheet(BuildContext context, TransactionType type) {
@@ -221,7 +222,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
               const SizedBox(width: 10),
               Text(
                 '${widget.type == TransactionType.income ? 'Income' : 'Expense'} saved!',
-                style: GoogleFonts.poppins(fontSize: 14),
+                style: GoogleFonts.inter(fontSize: 14),
               ),
             ]),
             behavior: SnackBarBehavior.floating,
@@ -260,7 +261,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
   void _showSnack(BuildContext ctx, String message) {
     ScaffoldMessenger.of(ctx).showSnackBar(
       SnackBar(
-        content: Text(message, style: GoogleFonts.poppins(fontSize: 14)),
+        content: Text(message, style: GoogleFonts.inter(fontSize: 14)),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -388,7 +389,7 @@ class _CategoryStep extends StatelessWidget {
                   children: [
                     Text(
                       'Select Category',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 22,
                         fontWeight: FontWeight.w700,
                         color: textPrimary,
@@ -397,7 +398,7 @@ class _CategoryStep extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       'Choose a category for this transaction',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 13, color: textSecondary),
                     ),
                   ],
@@ -420,7 +421,7 @@ class _CategoryStep extends StatelessWidget {
                       const SizedBox(width: 4),
                       Text(
                         'Create',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           color: Colors.white,
                           fontWeight: FontWeight.w600,
                           fontSize: 13,
@@ -445,11 +446,11 @@ class _CategoryStep extends StatelessWidget {
             ),
             child: TextField(
               onChanged: onSearchChanged,
-              style: GoogleFonts.poppins(fontSize: 14, color: textPrimary),
+              style: GoogleFonts.inter(fontSize: 14, color: textPrimary),
               decoration: InputDecoration(
                 hintText: 'Search categories',
                 hintStyle:
-                    GoogleFonts.poppins(fontSize: 14, color: textSecondary),
+                    GoogleFonts.inter(fontSize: 14, color: textSecondary),
                 prefixIcon:
                     Icon(Icons.search_rounded, color: textSecondary, size: 20),
                 border: InputBorder.none,
@@ -477,7 +478,7 @@ class _CategoryStep extends StatelessWidget {
               const SizedBox(width: 8),
               Text(
                 'ALL CATEGORIES',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   letterSpacing: 1.2,
@@ -492,7 +493,7 @@ class _CategoryStep extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10)),
                 child: Text(
                   '${categories.length}',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                       color: Colors.white),
@@ -510,7 +511,7 @@ class _CategoryStep extends StatelessWidget {
                   child: Text(
                     'No categories found',
                     style:
-                        GoogleFonts.poppins(fontSize: 14, color: textSecondary),
+                        GoogleFonts.inter(fontSize: 14, color: textSecondary),
                   ),
                 )
               : GridView.builder(
@@ -583,16 +584,21 @@ class _CategoryGridItem extends StatelessWidget {
             const SizedBox(height: 10),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6),
-              child: Text(
+              // One line that shrinks to fit, so long names don't break
+              // mid-word (e.g. "Entertainment").
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
                 category.name,
                 textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
+                maxLines: 1,
+                softWrap: false,
+                style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: textPrimary,
                 ),
+              ),
               ),
             ),
           ],
@@ -661,7 +667,7 @@ class _AmountStep extends StatelessWidget {
                     const SizedBox(width: 4),
                     Text(
                       'Category',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: accentColor,
@@ -686,7 +692,7 @@ class _AmountStep extends StatelessWidget {
                     const SizedBox(width: 6),
                     Text(
                       selectedCategory.name,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: selectedCategory.color,
@@ -718,7 +724,7 @@ class _AmountStep extends StatelessWidget {
                   const SizedBox(width: 8),
                   Text(
                     'Select Account',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: textPrimary),
@@ -730,7 +736,7 @@ class _AmountStep extends StatelessWidget {
                 height: 62,
                 child: wallets.isEmpty
                     ? Text('No wallets available',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 13, color: textSecondary))
                     : ListView.separated(
                         scrollDirection: Axis.horizontal,
@@ -766,7 +772,7 @@ class _AmountStep extends StatelessWidget {
                                     children: [
                                       Text(
                                         w.name,
-                                        style: GoogleFonts.poppins(
+                                        style: GoogleFonts.inter(
                                           fontSize: 13,
                                           fontWeight: FontWeight.w600,
                                           color: isSelected
@@ -784,7 +790,7 @@ class _AmountStep extends StatelessWidget {
                                   Text(
                                     CurrencyFormatter.format(w.balance,
                                         symbol: settings.currencySymbol),
-                                    style: GoogleFonts.poppins(
+                                    style: GoogleFonts.inter(
                                       fontSize: 11,
                                       color: isSelected
                                           ? accentColor.withOpacity(0.8)
@@ -830,7 +836,7 @@ class _AmountStep extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       'Enter Amount',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: textSecondary),
@@ -843,7 +849,7 @@ class _AmountStep extends StatelessWidget {
                   children: [
                     Text(
                       settings.currencySymbol,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 18,
                           fontWeight: FontWeight.w500,
                           color: textSecondary),
@@ -855,7 +861,7 @@ class _AmountStep extends StatelessWidget {
                         textAlign: TextAlign.end,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 34,
                           fontWeight: FontWeight.w800,
                           color: textPrimary,
@@ -894,15 +900,17 @@ class _AmountStep extends StatelessWidget {
                     child: ElevatedButton(
                       onPressed: onQuickSave,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: accentColor,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppUi.textPrimary(context),
+                        foregroundColor:
+                            Theme.of(context).scaffoldBackgroundColor,
                         elevation: 0,
+                        padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
+                            borderRadius: BorderRadius.circular(26)),
                       ),
                       child: Text(
                         'Quick Save',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 15, fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -916,14 +924,15 @@ class _AmountStep extends StatelessWidget {
                     child: OutlinedButton(
                       onPressed: onAddMoreDetails,
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: accentColor,
-                        side: BorderSide(color: accentColor, width: 1.5),
+                        foregroundColor: AppUi.textPrimary(context),
+                        side: BorderSide(color: AppUi.border(context), width: 1.5),
+                        padding: EdgeInsets.zero,
                         shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
+                            borderRadius: BorderRadius.circular(26)),
                       ),
                       child: Text(
                         'Add More Details',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 14, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -971,17 +980,15 @@ class _Numpad extends StatelessWidget {
       Color bgColor;
       Color fgColor;
 
+      // Calm keypad: plain digits, soft grey operators, one solid key.
       if (isEquals) {
-        bgColor = accentColor;
-        fgColor = Colors.white;
-      } else if (isOperator) {
-        bgColor = accentColor.withValues(alpha: isDark ? 0.22 : 0.12);
-        fgColor = accentColor;
-      } else if (isBracket) {
-        bgColor = accentColor.withValues(alpha: isDark ? 0.14 : 0.08);
-        fgColor = accentColor;
+        bgColor = AppUi.textPrimary(context);
+        fgColor = Theme.of(context).scaffoldBackgroundColor;
+      } else if (isOperator || isBracket) {
+        bgColor = AppUi.raised(context);
+        fgColor = AppUi.textSecondary(context);
       } else if (isClear) {
-        bgColor = AppColors.expense.withValues(alpha: isDark ? 0.22 : 0.12);
+        bgColor = AppUi.raised(context);
         fgColor = AppColors.expense;
       } else {
         bgColor = baseColor;
@@ -1004,7 +1011,7 @@ class _Numpad extends StatelessWidget {
                     ? Icon(Icons.backspace_outlined, color: fgColor, size: 20)
                     : Text(
                         label,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: isEquals ? 22 : (isBracket ? 22 : 20),
                           fontWeight: FontWeight.w600,
                           color: fgColor,

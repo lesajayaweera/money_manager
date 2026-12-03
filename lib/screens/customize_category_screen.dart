@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/constants/app_colors.dart';
 import '../models/category_model.dart';
+import '../widgets/ui_kit.dart';
 
 class CustomizeCategoryScreen extends StatefulWidget {
   final String categoryName;
@@ -42,14 +43,15 @@ class _CustomizeCategoryScreenState extends State<CustomizeCategoryScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back,
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded,
               color: Theme.of(context).textTheme.titleLarge?.color ??
                   Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Customize Category',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
             color:
@@ -90,7 +92,7 @@ class _CustomizeCategoryScreenState extends State<CustomizeCategoryScreen> {
                           widget.categoryName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                             color:
@@ -110,7 +112,7 @@ class _CustomizeCategoryScreenState extends State<CustomizeCategoryScreen> {
                             widget.categoryType == CategoryType.expense
                                 ? 'Expense'
                                 : 'Income',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color: Colors.white,
@@ -128,7 +130,7 @@ class _CustomizeCategoryScreenState extends State<CustomizeCategoryScreen> {
             // ── Choose Icon ─────────────────────────────────────────────────
             Text(
               'Choose Icon',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: Theme.of(context).textTheme.titleLarge?.color ??
@@ -182,7 +184,7 @@ class _CustomizeCategoryScreenState extends State<CustomizeCategoryScreen> {
             // ── Choose Color ────────────────────────────────────────────────
             Text(
               'Choose Color',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 color: Theme.of(context).textTheme.titleLarge?.color ??
@@ -240,7 +242,7 @@ class _CustomizeCategoryScreenState extends State<CustomizeCategoryScreen> {
                 ),
                 child: Text(
                   'Apply',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                   ),

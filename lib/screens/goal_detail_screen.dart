@@ -12,6 +12,7 @@ import '../providers/settings_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../models/wallet_model.dart';
 import 'add_edit_goal_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class GoalDetailScreen extends StatefulWidget {
   final GoalModel goal;
@@ -95,7 +96,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               const SizedBox(height: 20),
               Text(
                 'Add Savings',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -104,7 +105,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               const SizedBox(height: 16),
               Text(
                 'Amount (Rs.)',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -116,12 +117,12 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 autofocus: true,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 16, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
                 decoration: InputDecoration(
                   hintText: '0',
                   hintStyle:
-                      GoogleFonts.poppins(color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white, fontSize: 15),
+                      GoogleFonts.inter(color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white, fontSize: 15),
                   filled: true,
                   fillColor: Theme.of(context).scaffoldBackgroundColor,
                   contentPadding: const EdgeInsets.symmetric(
@@ -146,7 +147,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               const SizedBox(height: 16),
               Text(
                 'Account Type',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -172,7 +173,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                         isExpanded: true,
                         hint: Text(
                           'Select wallet (optional)',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white, fontSize: 14),
                         ),
                         padding: const EdgeInsets.symmetric(
@@ -184,7 +185,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                           DropdownMenuItem<String>(
                             value: null,
                             child: Text('None',
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                     fontSize: 14,
                                     color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white)),
                           ),
@@ -207,7 +208,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                                   ),
                                   const SizedBox(width: 10),
                                   Text(w.name,
-                                      style: GoogleFonts.poppins(
+                                      style: GoogleFonts.inter(
                                           fontSize: 14,
                                           color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white)),
                                 ]),
@@ -259,7 +260,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   ),
                   child: Text(
                     'Save',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -300,7 +301,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 leading: const Icon(Icons.delete_outline_rounded,
                     color: AppColors.expense),
                 title: Text('Delete Goal',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         color: AppColors.expense,
                         fontWeight: FontWeight.w500)),
                 onTap: () async {
@@ -309,9 +310,9 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     context: context,
                     builder: (ctx) => AlertDialog(
                       title: Text('Delete Goal',
-                          style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+                          style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
                       content: Text('Delete "${_goal.name}"? This cannot be undone.',
-                          style: GoogleFonts.poppins()),
+                          style: GoogleFonts.inter()),
                       actions: [
                         TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
@@ -319,7 +320,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                         TextButton(
                             onPressed: () => Navigator.pop(ctx, true),
                             child: Text('Delete',
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                     color: AppColors.expense))),
                       ],
                     ),
@@ -358,12 +359,13 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Goal Details',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
             color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -398,7 +400,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
                       color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -424,7 +426,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                           children: [
                             Text(
                               '${(pct * 100).round()}%',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
                                 color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -432,7 +434,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                             ),
                             Text(
                               'Completed',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 13,
                                 color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                               ),
@@ -449,17 +451,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
 
             // Stats
             Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
+              decoration: AppUi.cardDecoration(context),
               child: Column(
                 children: [
                   _StatRow(
@@ -512,7 +504,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         '+ Add Savings',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 14, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -547,7 +539,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     ),
                     child: Text(
                       'Edit Goal',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -559,7 +551,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
             // Recent savings
             Text(
               'Recent Savings',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -579,24 +571,14 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 child: Center(
                   child: Text(
                     'No savings added yet',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white, fontSize: 14),
                   ),
                 ),
               )
             else
               Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
+                decoration: AppUi.cardDecoration(context),
                 child: ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -627,7 +609,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                               children: [
                                 Text(
                                   'Added to Goal',
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
                                     color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -635,7 +617,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                                 ),
                                 Text(
                                   CurrencyFormatter.relativeDate(entry.date),
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12,
                                     color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                                   ),
@@ -645,7 +627,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                           ),
                           Text(
                             '+${CurrencyFormatter.format(entry.amount, symbol: settings.currencySymbol)}',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: AppColors.income,
@@ -664,7 +646,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   onPressed: () {},
                   child: Text(
                     'View All',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: AppColors.primary,
@@ -758,7 +740,7 @@ class _StatRow extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 14,
                 color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
               ),
@@ -773,7 +755,7 @@ class _StatRow extends StatelessWidget {
                 value,
                 maxLines: 1,
                 softWrap: false,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: valueColor,

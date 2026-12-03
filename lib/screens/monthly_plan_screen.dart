@@ -10,6 +10,7 @@ import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../services/database_service.dart';
 import 'create_monthly_plan_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class MonthlyPlanScreen extends StatefulWidget {
   const MonthlyPlanScreen({super.key});
@@ -47,22 +48,22 @@ class _MonthlyPlanScreenState extends State<MonthlyPlanScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text(
           'Delete Plan?',
-          style: GoogleFonts.poppins(fontWeight: FontWeight.w600),
+          style: GoogleFonts.inter(fontWeight: FontWeight.w600),
         ),
         content: Text(
           'This will remove "${plan.name}" permanently. Transactions and existing budgets will not be affected.',
-          style: GoogleFonts.poppins(fontSize: 14),
+          style: GoogleFonts.inter(fontSize: 14),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, false),
             child: Text('Cancel',
-                style: GoogleFonts.poppins(color: AppColors.primary)),
+                style: GoogleFonts.inter(color: AppColors.primary)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, true),
             child: Text('Delete',
-                style: GoogleFonts.poppins(color: AppColors.expense)),
+                style: GoogleFonts.inter(color: AppColors.expense)),
           ),
         ],
       ),
@@ -103,15 +104,16 @@ class _MonthlyPlanScreenState extends State<MonthlyPlanScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       elevation: 0,
       leading: IconButton(
-        icon: Icon(Icons.arrow_back_ios_new_rounded,
+        style: AppUi.roundIconStyle(context),
+        icon: Icon(Icons.chevron_left_rounded,
             size: 20, color: Theme.of(context).textTheme.titleLarge?.color),
         onPressed: () => Navigator.of(context).pop(),
       ),
       title: Text(
         'Salary Planner',
-        style: GoogleFonts.poppins(
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
+        style: GoogleFonts.inter(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
           color: Theme.of(context).textTheme.titleLarge?.color,
         ),
       ),
@@ -167,7 +169,7 @@ class _MonthlyPlanScreenState extends State<MonthlyPlanScreen> {
             ),
             const SizedBox(height: 20),
             Text('How it works',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 16),
             _infoRow(
@@ -216,11 +218,11 @@ class _MonthlyPlanScreenState extends State<MonthlyPlanScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 13, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text(subtitle,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 12,
                         color: Theme.of(context).textTheme.bodySmall?.color)),
               ],
@@ -237,7 +239,7 @@ class _MonthlyPlanScreenState extends State<MonthlyPlanScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('No plans yet. Create one first.',
-              style: GoogleFonts.poppins(fontSize: 13)),
+              style: GoogleFonts.inter(fontSize: 13)),
           backgroundColor: AppColors.darkSurface,
           behavior: SnackBarBehavior.floating,
           shape:
@@ -297,7 +299,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 28),
             Text(
               'No Monthly Plans Yet',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).textTheme.titleLarge?.color,
@@ -307,7 +309,7 @@ class _EmptyState extends StatelessWidget {
             Text(
               'Plan where your money should go this month.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 14,
                 color: Theme.of(context).textTheme.bodySmall?.color,
               ),
@@ -327,7 +329,7 @@ class _EmptyState extends StatelessWidget {
                 ),
                 child: Text(
                   'Create Plan',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 15, fontWeight: FontWeight.w600),
                 ),
               ),
@@ -461,13 +463,6 @@ class _PlanCardState extends State<_PlanCard> {
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Material(
         color: Colors.transparent,
@@ -491,7 +486,7 @@ class _PlanCardState extends State<_PlanCard> {
                             plan.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color:
@@ -501,7 +496,7 @@ class _PlanCardState extends State<_PlanCard> {
                           const SizedBox(height: 2),
                           Text(
                             CurrencyFormatter.monthYear(plan.periodStart),
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 12,
                               color:
                                   Theme.of(context).textTheme.bodySmall?.color,
@@ -533,7 +528,7 @@ class _PlanCardState extends State<_PlanCard> {
                                 size: 16, color: AppColors.primary),
                             const SizedBox(width: 8),
                             Text('Edit',
-                                style: GoogleFonts.poppins(fontSize: 13)),
+                                style: GoogleFonts.inter(fontSize: 13)),
                           ]),
                         ),
                         PopupMenuItem(
@@ -543,7 +538,7 @@ class _PlanCardState extends State<_PlanCard> {
                                 size: 16, color: AppColors.expense),
                             const SizedBox(width: 8),
                             Text('Delete',
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                     fontSize: 13, color: AppColors.expense)),
                           ]),
                         ),
@@ -561,7 +556,7 @@ class _PlanCardState extends State<_PlanCard> {
                       child: Text('Available',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 12,
                               color: Theme.of(context)
                                   .textTheme
@@ -578,7 +573,7 @@ class _PlanCardState extends State<_PlanCard> {
                               symbol: symbol),
                           maxLines: 1,
                           softWrap: false,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 13, fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -659,7 +654,7 @@ class _PlanCardState extends State<_PlanCard> {
                                   : '-${CurrencyFormatter.format(unallocated.abs(), symbol: symbol)}',
                               maxLines: 1,
                               softWrap: false,
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
                                 color: unallocated < 0
@@ -674,7 +669,7 @@ class _PlanCardState extends State<_PlanCard> {
                             'left to plan',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                                 fontSize: 10,
                                 color: Theme.of(context)
                                     .textTheme
@@ -703,7 +698,7 @@ class _PlanCardState extends State<_PlanCard> {
                           'Spending Tracker',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w700,
                             color:
@@ -725,7 +720,7 @@ class _PlanCardState extends State<_PlanCard> {
                             'Actual vs Planned',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 10,
                               color:
                                   Theme.of(context).textTheme.bodySmall?.color,
@@ -757,7 +752,7 @@ class _PlanCardState extends State<_PlanCard> {
                                   alloc.name,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w500,
                                     color: Theme.of(context)
@@ -780,7 +775,7 @@ class _PlanCardState extends State<_PlanCard> {
                                             symbol: symbol),
                                         maxLines: 1,
                                         softWrap: false,
-                                        style: GoogleFonts.poppins(
+                                        style: GoogleFonts.inter(
                                           fontSize: 12,
                                           fontWeight: FontWeight.w600,
                                           color: isOver
@@ -795,7 +790,7 @@ class _PlanCardState extends State<_PlanCard> {
                                         ' / ${CurrencyFormatter.formatCompact(planned, symbol: symbol)}',
                                         maxLines: 1,
                                         softWrap: false,
-                                        style: GoogleFonts.poppins(
+                                        style: GoogleFonts.inter(
                                           fontSize: 11,
                                           color: Theme.of(context)
                                               .textTheme
@@ -842,7 +837,7 @@ class _PlanCardState extends State<_PlanCard> {
                                 : '${CurrencyFormatter.formatCompact(remaining, symbol: symbol)} remaining',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 10,
                               color: isOver
                                   ? AppColors.expense
@@ -877,7 +872,7 @@ class _PlanCardState extends State<_PlanCard> {
                             'Total Spent',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color:
@@ -895,7 +890,7 @@ class _PlanCardState extends State<_PlanCard> {
                                   symbol: symbol),
                               maxLines: 1,
                               softWrap: false,
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700,
                                 color: _totalActualSpent > plan.categoryTotal
@@ -934,7 +929,7 @@ class _StatusChip extends StatelessWidget {
       ),
       child: Text(
         isComplete ? 'Complete' : 'Incomplete',
-        style: GoogleFonts.poppins(
+        style: GoogleFonts.inter(
           fontSize: 10,
           fontWeight: FontWeight.w600,
           color: isComplete ? AppColors.primary : AppColors.spending,
@@ -964,7 +959,7 @@ class _MiniChip extends StatelessWidget {
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 4),
           Text(label,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   fontSize: 10, fontWeight: FontWeight.w600, color: color)),
         ],
       ),
@@ -1002,9 +997,9 @@ class _AllocationBreakdownSheet extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style:
-                GoogleFonts.poppins(fontSize: 18, fontWeight: FontWeight.w700)),
+                GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700)),
         Text(CurrencyFormatter.monthYear(plan.periodStart),
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
                 fontSize: 12,
                 color: Theme.of(context).textTheme.bodySmall?.color)),
         const SizedBox(height: 20),
@@ -1017,7 +1012,7 @@ class _AllocationBreakdownSheet extends StatelessWidget {
               child: Text('Left to Plan',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 14, fontWeight: FontWeight.w600)),
             ),
             const SizedBox(width: 8),
@@ -1029,7 +1024,7 @@ class _AllocationBreakdownSheet extends StatelessWidget {
                   CurrencyFormatter.format(plan.unallocated, symbol: symbol),
                   maxLines: 1,
                   softWrap: false,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: plan.unallocated <= 0
@@ -1066,7 +1061,7 @@ class _TypeSection extends StatelessWidget {
             Icon(type.icon, size: 14, color: type.color),
             const SizedBox(width: 6),
             Text(type.shortLabel,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: type.color,
@@ -1081,12 +1076,12 @@ class _TypeSection extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(item.name,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 13,
                         color: Theme.of(context).textTheme.bodyMedium?.color)),
                 Text(
                   CurrencyFormatter.format(item.amount, symbol: symbol),
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 13, fontWeight: FontWeight.w500),
                 ),
               ],

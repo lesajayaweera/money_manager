@@ -10,6 +10,7 @@ import '../providers/otn_provider.dart';
 import '../providers/settings_provider.dart';
 import 'add_work_log_screen.dart';
 import 'otn_setup_screen.dart';
+import '../widgets/ui_kit.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 //  OtnScreen — main scaffold
@@ -78,21 +79,21 @@ class _OtnScreenState extends State<OtnScreen>
         backgroundColor: Theme.of(context).colorScheme.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text('Delete Day?',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         content: Text(
           'Remove the entry for day ${entry.day}?',
-          style: GoogleFonts.poppins(fontSize: 14),
+          style: GoogleFonts.inter(fontSize: 14),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, false),
             child: Text('Cancel',
-                style: GoogleFonts.poppins(color: AppColors.primary)),
+                style: GoogleFonts.inter(color: AppColors.primary)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, true),
             child: Text('Delete',
-                style: GoogleFonts.poppins(color: AppColors.expense)),
+                style: GoogleFonts.inter(color: AppColors.expense)),
           ),
         ],
       ),
@@ -193,7 +194,8 @@ class _OtnScreenState extends State<OtnScreen>
       elevation: 0,
       surfaceTintColor: Colors.transparent,
       leading: IconButton(
-        icon: Icon(Icons.arrow_back_ios_new_rounded,
+        style: AppUi.roundIconStyle(context),
+        icon: Icon(Icons.chevron_left_rounded,
             size: 20, color: Theme.of(context).textTheme.titleLarge?.color),
         onPressed: () => Navigator.of(context).pop(),
       ),
@@ -204,7 +206,7 @@ class _OtnScreenState extends State<OtnScreen>
             'OT & Salary Tracker',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: Theme.of(context).textTheme.titleLarge?.color,
@@ -215,7 +217,7 @@ class _OtnScreenState extends State<OtnScreen>
               'Est. net: $symbol ${_fmtNum(netPay)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 12,
                 color: Theme.of(context).textTheme.bodySmall?.color,
               ),
@@ -283,7 +285,7 @@ class _OtnScreenState extends State<OtnScreen>
               ),
               child: Text(
                 DateFormat("MMM ''yy").format(m),
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: isActive
@@ -336,7 +338,7 @@ class _OtnScreenState extends State<OtnScreen>
                     labels[i],
                     maxLines: 1,
                     textAlign: TextAlign.center,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: isActive
@@ -484,7 +486,7 @@ class _HeroStatsCard extends StatelessWidget {
             DateFormat('MMMM yyyy').format(month),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 16,
               fontWeight: FontWeight.w700,
               color: Theme.of(context).textTheme.titleLarge?.color,
@@ -495,7 +497,7 @@ class _HeroStatsCard extends StatelessWidget {
             '$loggedDays of $daysInMonth days logged · $unlogged unlogged',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 12,
               color: Theme.of(context).textTheme.bodySmall?.color,
             ),
@@ -558,7 +560,7 @@ class _BigStat extends StatelessWidget {
             value,
             maxLines: 1,
             softWrap: false,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 36,
               fontWeight: FontWeight.w800,
               color: Theme.of(context).textTheme.titleLarge?.color,
@@ -571,7 +573,7 @@ class _BigStat extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 12,
             color: Theme.of(context).textTheme.bodySmall?.color,
           ),
@@ -661,7 +663,7 @@ class _TodayCard extends StatelessWidget {
                           'TODAY  $weekday $day',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: Theme.of(context).textTheme.bodySmall?.color,
@@ -695,7 +697,7 @@ class _TodayCard extends StatelessWidget {
                                   statusLabel,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
                                     color: statusColor,
@@ -718,7 +720,7 @@ class _TodayCard extends StatelessWidget {
                           : '--:--  →  --:--',
                       maxLines: 1,
                       softWrap: false,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: Theme.of(context).textTheme.titleLarge?.color,
@@ -734,7 +736,7 @@ class _TodayCard extends StatelessWidget {
                 hasEntry ? 'Tap to edit' : 'Tap to log',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: AppColors.primary,
@@ -791,7 +793,7 @@ class _DayBreakdownCard extends StatelessWidget {
         children: [
           Text(
             'Day breakdown',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: Theme.of(context).textTheme.titleLarge?.color,
@@ -898,7 +900,7 @@ class _LegendItem extends StatelessWidget {
         const SizedBox(width: 8),
         Text(
           label,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 13,
             color: Theme.of(context).textTheme.bodyMedium?.color,
           ),
@@ -906,7 +908,7 @@ class _LegendItem extends StatelessWidget {
         const Spacer(),
         Text(
           '$count',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w700,
             color: Theme.of(context).textTheme.titleLarge?.color,
@@ -960,7 +962,7 @@ class _HoursSummaryCard extends StatelessWidget {
         children: [
           Text(
             'Hours',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.w700,
               color: Theme.of(context).textTheme.titleLarge?.color,
@@ -999,7 +1001,7 @@ class _HourRowWidget extends StatelessWidget {
               Expanded(
                 child: Text(
                   row.label,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 13,
                     color: Theme.of(context).textTheme.bodyMedium?.color,
                   ),
@@ -1007,7 +1009,7 @@ class _HourRowWidget extends StatelessWidget {
               ),
               Text(
                 row.value,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).textTheme.titleLarge?.color,
@@ -1069,7 +1071,7 @@ class _WorkedPopulationsCard extends StatelessWidget {
         children: [
           Text(
             'Daily Hours',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).textTheme.titleLarge?.color),
@@ -1084,7 +1086,7 @@ class _WorkedPopulationsCard extends StatelessWidget {
                     width: 42,
                     child: Text(
                       'D${e.day}',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: Theme.of(context).textTheme.titleLarge?.color,
@@ -1114,7 +1116,7 @@ class _WorkedPopulationsCard extends StatelessWidget {
                     child: Text(
                       '${e.hours.toStringAsFixed(1)}h',
                       textAlign: TextAlign.right,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                         color: Theme.of(context).textTheme.titleLarge?.color,
@@ -1165,7 +1167,7 @@ class _DailyLogTab extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               'No entries for this month',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).textTheme.titleLarge?.color),
@@ -1173,7 +1175,7 @@ class _DailyLogTab extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Tap "+" to log your work days.',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   fontSize: 13,
                   color: Theme.of(context).textTheme.bodySmall?.color),
             ),
@@ -1242,7 +1244,7 @@ class _LogSummaryHeader extends StatelessWidget {
             children: [
               Text(
                 '$workedDays',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   color: Colors.white,
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
@@ -1250,7 +1252,7 @@ class _LogSummaryHeader extends StatelessWidget {
               ),
               Text(
                 'days worked of $totalDays logged',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   color: Colors.white.withOpacity(0.85),
                   fontSize: 12,
                 ),
@@ -1316,7 +1318,7 @@ class _LogRow extends StatelessWidget {
                     children: [
                       Text(
                         '${entry.day}',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
                           color: status.color,
@@ -1324,7 +1326,7 @@ class _LogRow extends StatelessWidget {
                       ),
                       Text(
                         weekday,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 9,
                           fontWeight: FontWeight.w600,
                           color: status.color,
@@ -1340,7 +1342,7 @@ class _LogRow extends StatelessWidget {
                     children: [
                       Text(
                         status.label,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: Theme.of(context).textTheme.titleLarge?.color,
@@ -1351,7 +1353,7 @@ class _LogRow extends StatelessWidget {
                         isWorked
                             ? '${_fmtTime(entry.inTime)} – ${_fmtTime(entry.outTime)} · ${_fmtHours(entry.hours)}h'
                             : 'No working hours',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 12,
                           color: Theme.of(context).textTheme.bodySmall?.color,
                         ),
@@ -1377,7 +1379,7 @@ class _LogRow extends StatelessWidget {
                         Icon(Icons.edit_rounded,
                             size: 16, color: AppColors.primary),
                         const SizedBox(width: 8),
-                        Text('Edit', style: GoogleFonts.poppins(fontSize: 13)),
+                        Text('Edit', style: GoogleFonts.inter(fontSize: 13)),
                       ]),
                     ),
                     PopupMenuItem(
@@ -1387,7 +1389,7 @@ class _LogRow extends StatelessWidget {
                             size: 16, color: AppColors.expense),
                         const SizedBox(width: 8),
                         Text('Delete',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                                 fontSize: 13, color: AppColors.expense)),
                       ]),
                     ),
@@ -1486,13 +1488,6 @@ class _PayPreviewTab extends StatelessWidget {
             decoration: BoxDecoration(
               gradient: AppColors.primaryGradient,
               borderRadius: BorderRadius.circular(22),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primary.withOpacity(0.35),
-                  blurRadius: 20,
-                  offset: const Offset(0, 8),
-                ),
-              ],
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1511,7 +1506,7 @@ class _PayPreviewTab extends StatelessWidget {
                     const SizedBox(width: 10),
                     Text(
                       'Net Pay',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         color: Colors.white.withOpacity(0.9),
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
@@ -1527,7 +1522,7 @@ class _PayPreviewTab extends StatelessWidget {
                     CurrencyFormatter.format(netPay, symbol: symbol),
                     maxLines: 1,
                     softWrap: false,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       color: Colors.white,
                       fontSize: 32,
                       fontWeight: FontWeight.w800,
@@ -1538,7 +1533,7 @@ class _PayPreviewTab extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   DateFormat('MMMM yyyy').format(month),
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     color: Colors.white.withOpacity(0.8),
                     fontSize: 12,
                   ),
@@ -1553,7 +1548,7 @@ class _PayPreviewTab extends StatelessWidget {
                   ),
                   child: Text(
                     '${stats.workedDays} worked days  ·  ${_fmtHours(stats.otHours)}h OT',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       color: Colors.white.withOpacity(0.9),
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
@@ -1675,7 +1670,7 @@ class _SectionCard extends StatelessWidget {
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: Theme.of(context).textTheme.titleLarge?.color),
@@ -1694,7 +1689,7 @@ class _SectionCard extends StatelessWidget {
                       r.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 13,
                           color: Theme.of(context).textTheme.bodyMedium?.color),
                     ),
@@ -1708,7 +1703,7 @@ class _SectionCard extends StatelessWidget {
                         CurrencyFormatter.format(r.amount, symbol: symbol),
                         maxLines: 1,
                         softWrap: false,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: r.color),
@@ -1728,7 +1723,7 @@ class _SectionCard extends StatelessWidget {
                   totalLabel,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
                       color: Theme.of(context).textTheme.titleLarge?.color),
@@ -1743,7 +1738,7 @@ class _SectionCard extends StatelessWidget {
                     CurrencyFormatter.format(total, symbol: symbol),
                     maxLines: 1,
                     softWrap: false,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                         color: totalColor ?? AppColors.primary),

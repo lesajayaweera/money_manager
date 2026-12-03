@@ -10,6 +10,7 @@ import '../providers/salary_plan_provider.dart';
 import '../providers/settings_provider.dart';
 import '../models/category_model.dart';
 import '../providers/category_provider.dart';
+import '../widgets/ui_kit.dart';
 
 class CreateMonthlyPlanScreen extends StatefulWidget {
   final SalaryPlan? existing;
@@ -107,7 +108,7 @@ class _CreateMonthlyPlanScreenState extends State<CreateMonthlyPlanScreen> {
   void _showError(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(msg, style: GoogleFonts.poppins(fontSize: 13)),
+        content: Text(msg, style: GoogleFonts.inter(fontSize: 13)),
         backgroundColor: AppColors.expense,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -333,15 +334,16 @@ class _CreateMonthlyPlanScreenState extends State<CreateMonthlyPlanScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       elevation: 0,
       leading: IconButton(
-        icon: Icon(Icons.arrow_back_ios_new_rounded,
+        style: AppUi.roundIconStyle(context),
+        icon: Icon(Icons.chevron_left_rounded,
             size: 20, color: Theme.of(context).textTheme.titleLarge?.color),
         onPressed: () => Navigator.of(context).pop(),
       ),
       title: Text(
         widget.existing != null ? 'Edit Salary Plan' : 'Plan My Salary',
-        style: GoogleFonts.poppins(
+        style: GoogleFonts.inter(
           fontSize: 18,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
           color: Theme.of(context).textTheme.titleLarge?.color,
         ),
       ),
@@ -374,7 +376,7 @@ class _PeriodTile extends StatelessWidget {
           const SizedBox(width: 12),
           Text(
             CurrencyFormatter.monthYear(periodStart),
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 15,
               fontWeight: FontWeight.w500,
               color: Theme.of(context).textTheme.titleLarge?.color,
@@ -440,7 +442,7 @@ class _SummaryCard extends StatelessWidget {
             unallocated <= 0 && income > 0
                 ? 'Fully Allocated ✓'
                 : 'Remaining Amount',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 12,
               fontWeight: FontWeight.w500,
               color: isDark
@@ -453,7 +455,7 @@ class _SummaryCard extends StatelessWidget {
             unallocated >= 0
                 ? CurrencyFormatter.format(unallocated, symbol: symbol)
                 : '-${CurrencyFormatter.format(unallocated.abs(), symbol: symbol)}',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 28,
               fontWeight: FontWeight.w800,
               color: unallocated < 0 ? AppColors.expense : remainingColor,
@@ -558,7 +560,7 @@ class _SummaryRow extends StatelessWidget {
         ],
         Text(
           label,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 13,
             color: Theme.of(context).textTheme.bodySmall?.color,
           ),
@@ -566,7 +568,7 @@ class _SummaryRow extends StatelessWidget {
         const Spacer(),
         Text(
           CurrencyFormatter.format(value, symbol: symbol),
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w600,
             color: Theme.of(context).textTheme.bodyMedium?.color,
@@ -608,7 +610,7 @@ class _EmptyAllocations extends StatelessWidget {
           const SizedBox(height: 12),
           Text(
             hasIncome ? 'No allocations yet' : 'Enter income first',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 14,
               fontWeight: FontWeight.w600,
               color: Theme.of(context).textTheme.bodyMedium?.color,
@@ -619,7 +621,7 @@ class _EmptyAllocations extends StatelessWidget {
             hasIncome
                 ? 'Tap "+" to allocate your income'
                 : 'Enter your monthly income amount above',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 12,
               color: Theme.of(context).textTheme.bodySmall?.color,
             ),
@@ -630,7 +632,7 @@ class _EmptyAllocations extends StatelessWidget {
               onPressed: onAdd,
               icon: const Icon(Icons.add_rounded, size: 16),
               label: Text('Add Allocation',
-                  style: GoogleFonts.poppins(fontSize: 13)),
+                  style: GoogleFonts.inter(fontSize: 13)),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.primary,
                 side: BorderSide(color: AppColors.primary),
@@ -711,7 +713,7 @@ class _GroupSection extends StatelessWidget {
               const SizedBox(width: 6),
               Text(
                 type.label,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: type.color,
@@ -777,14 +779,14 @@ class _AllocationTile extends StatelessWidget {
         ),
         title: Text(
           allocation.name,
-          style: GoogleFonts.poppins(fontSize: 13, fontWeight: FontWeight.w500),
+          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               CurrencyFormatter.format(allocation.amount, symbol: symbol),
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   fontSize: 13, fontWeight: FontWeight.w600),
             ),
             const SizedBox(width: 4),
@@ -806,7 +808,7 @@ class _AllocationTile extends StatelessWidget {
                     Icon(Icons.edit_rounded,
                         size: 14, color: AppColors.primary),
                     const SizedBox(width: 8),
-                    Text('Edit', style: GoogleFonts.poppins(fontSize: 13)),
+                    Text('Edit', style: GoogleFonts.inter(fontSize: 13)),
                   ]),
                 ),
                 PopupMenuItem(
@@ -816,7 +818,7 @@ class _AllocationTile extends StatelessWidget {
                         size: 14, color: AppColors.expense),
                     const SizedBox(width: 8),
                     Text('Delete',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 13, color: AppColors.expense)),
                   ]),
                 ),
@@ -874,7 +876,7 @@ class _BottomButton extends StatelessWidget {
                 )
               : Text(
                   label,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
@@ -895,7 +897,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: GoogleFonts.poppins(
+      style: GoogleFonts.inter(
         fontSize: 15,
         fontWeight: FontWeight.w700,
         color: Theme.of(context).textTheme.titleLarge?.color,
@@ -921,10 +923,10 @@ class _InputField extends StatelessWidget {
     return TextField(
       controller: controller,
       keyboardType: keyboardType,
-      style: GoogleFonts.poppins(fontSize: 15),
+      style: GoogleFonts.inter(fontSize: 15),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: GoogleFonts.poppins(
+        hintStyle: GoogleFonts.inter(
             fontSize: 15,
             color: isDark ? AppColors.darkTextHint : AppColors.textHint),
         filled: true,
@@ -972,11 +974,11 @@ class _AmountInputField extends StatelessWidget {
       inputFormatters: [
         FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
       ],
-      style: GoogleFonts.poppins(fontSize: 15),
+      style: GoogleFonts.inter(fontSize: 15),
       decoration: InputDecoration(
         prefixIcon: Padding(
           padding: const EdgeInsets.only(left: 16, right: 8),
-          child: Text(symbol, style: GoogleFonts.poppins(
+          child: Text(symbol, style: GoogleFonts.inter(
           fontSize: 15,
           fontWeight: FontWeight.w500,
           color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
@@ -985,7 +987,7 @@ class _AmountInputField extends StatelessWidget {
         prefixIconConstraints:
             const BoxConstraints(minWidth: 0, minHeight: 0),
         hintText: hintText,
-        hintStyle: GoogleFonts.poppins(
+        hintStyle: GoogleFonts.inter(
             fontSize: 15,
             color: isDark ? AppColors.darkTextHint : AppColors.textHint),
         filled: true,
@@ -1126,7 +1128,7 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
 
             Text(
               widget.existing != null ? 'Edit Allocation' : 'Add Allocation',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   fontSize: 18, fontWeight: FontWeight.w700),
             ),
 
@@ -1134,7 +1136,7 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
             const SizedBox(height: 4),
             Text(
               '${CurrencyFormatter.format(widget.unallocated, symbol: symbol)} remaining to allocate',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 12,
                 color: widget.unallocated <= 0
                     ? AppColors.primary
@@ -1146,7 +1148,7 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
 
             // ── Type Selector ──────────────────────────────────────────────
             Text('Destination',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 13, fontWeight: FontWeight.w600)),
             const SizedBox(height: 10),
             _TypeSelector(
@@ -1169,7 +1171,7 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
 
             // ── Name ──────────────────────────────────────────────────────
             Text(_namePlaceholder,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 13, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             if (_selectedType == AllocationType.category)
@@ -1177,10 +1179,10 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
             else
               TextField(
                 controller: _nameController,
-                style: GoogleFonts.poppins(fontSize: 14),
+                style: GoogleFonts.inter(fontSize: 14),
                 decoration: InputDecoration(
                   hintText: _nameHint,
-                  hintStyle: GoogleFonts.poppins(
+                  hintStyle: GoogleFonts.inter(
                       color:
                           isDark ? AppColors.darkTextHint : AppColors.textHint,
                       fontSize: 14),
@@ -1216,7 +1218,7 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
 
             // ── Amount ────────────────────────────────────────────────────
             Text('Amount',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 13, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
             Row(
@@ -1229,11 +1231,11 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))
                     ],
-                    style: GoogleFonts.poppins(fontSize: 14),
+                    style: GoogleFonts.inter(fontSize: 14),
                     decoration: InputDecoration(
                       prefixIcon: Padding(
                         padding: const EdgeInsets.only(left: 16, right: 8),
-                        child: Text(symbol, style: GoogleFonts.poppins(
+                        child: Text(symbol, style: GoogleFonts.inter(
                           fontSize: 14,
                           color: isDark
                               ? AppColors.darkTextSecondary
@@ -1292,7 +1294,7 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
                           horizontal: 10, vertical: 12),
                     ),
                     child: Text('All',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 12, fontWeight: FontWeight.w600)),
                   ),
               ],
@@ -1314,7 +1316,7 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
                 ),
                 child: Text(
                   widget.existing != null ? 'Update' : 'Add',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 15, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -1351,7 +1353,7 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
               isExpanded: true,
               hint: Text(
                 'Select expense category',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   color: isDark ? AppColors.darkTextHint : AppColors.textHint,
                   fontSize: 14,
                 ),
@@ -1369,7 +1371,7 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
                           cat.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(fontSize: 14),
+                          style: GoogleFonts.inter(fontSize: 14),
                         ),
                       ),
                     ],
@@ -1390,7 +1392,7 @@ class _AddAllocationSheetState extends State<_AddAllocationSheet> {
             padding: const EdgeInsets.only(top: 8, left: 14),
             child: Text(
               _nameError!,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 12,
                 color: AppColors.expense,
               ),
@@ -1492,7 +1494,7 @@ class _TypeChip extends StatelessWidget {
             const SizedBox(width: 6),
             Text(
               type.shortLabel,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: isSelected
@@ -1543,7 +1545,7 @@ class _TypeHint extends StatelessWidget {
           Expanded(
             child: Text(
               _hint,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 11,
                 color: type.color,
                 height: 1.5,
@@ -1607,7 +1609,7 @@ class _CopyFromPreviousButton extends StatelessWidget {
                 hasCopied
                     ? 'Copied from previous month'
                     : 'Copy from previous month',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   color: hasCopied
@@ -1625,7 +1627,7 @@ class _CopyFromPreviousButton extends StatelessWidget {
                 ),
                 child: Text(
                   'Auto-fill',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                     color: AppColors.primary,

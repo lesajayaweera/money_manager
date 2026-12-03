@@ -87,7 +87,7 @@ class BudgetAlertService {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(message,
-                    style: GoogleFonts.poppins(fontSize: 13)),
+                    style: GoogleFonts.inter(fontSize: 13)),
               ),
             ],
           ),

@@ -146,7 +146,7 @@ class _AddWorkLogScreenState extends State<AddWorkLogScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('An entry already exists for this day.',
-            style: GoogleFonts.poppins(fontSize: 13)),
+            style: GoogleFonts.inter(fontSize: 13)),
         backgroundColor: AppColors.expense,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -172,7 +172,7 @@ class _AddWorkLogScreenState extends State<AddWorkLogScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Please enter worked hours.',
-              style: GoogleFonts.poppins(fontSize: 13)),
+              style: GoogleFonts.inter(fontSize: 13)),
           backgroundColor: AppColors.expense,
           behavior: SnackBarBehavior.floating,
           shape:
@@ -207,7 +207,7 @@ class _AddWorkLogScreenState extends State<AddWorkLogScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Failed to save: $e',
-              style: GoogleFonts.poppins(fontSize: 13)),
+              style: GoogleFonts.inter(fontSize: 13)),
           backgroundColor: AppColors.expense,
           behavior: SnackBarBehavior.floating,
           shape:
@@ -243,7 +243,7 @@ class _AddWorkLogScreenState extends State<AddWorkLogScreen> {
                     padding: const EdgeInsets.only(left: 16),
                     child: Text(
                       widget.existing != null ? 'Edit Day' : 'Add Day',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 18,
                         fontWeight: FontWeight.w700,
                         color: Theme.of(context).textTheme.titleLarge?.color,
@@ -327,7 +327,7 @@ class _AddWorkLogScreenState extends State<AddWorkLogScreen> {
                           padding: const EdgeInsets.only(left: 4),
                           child: Text(
                             'Calculated from in/out: ${_computeFromTimes(_inTime!, _outTime!).toStringAsFixed(1)} hrs',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 11,
                               color:
                                   Theme.of(context).textTheme.bodySmall?.color,
@@ -367,7 +367,7 @@ class _AddWorkLogScreenState extends State<AddWorkLogScreen> {
                   ),
                   child: Text(
                     widget.existing != null ? 'Update' : 'Save Day',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 16, fontWeight: FontWeight.w700),
                   ),
                 ),
@@ -390,7 +390,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: GoogleFonts.poppins(
+      style: GoogleFonts.inter(
         fontSize: 13,
         fontWeight: FontWeight.w700,
         color: Theme.of(context).textTheme.titleLarge?.color,
@@ -427,7 +427,7 @@ class _TileRow extends StatelessWidget {
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
                 color: Theme.of(context).textTheme.titleLarge?.color,
@@ -482,7 +482,7 @@ class _StatusSelector extends StatelessWidget {
                 const SizedBox(width: 6),
                 Text(
                   s.label,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
                     color: isSelected
@@ -513,15 +513,15 @@ class _HoursField extends StatelessWidget {
       inputFormatters: [
         FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))
       ],
-      style: GoogleFonts.poppins(fontSize: 15),
+      style: GoogleFonts.inter(fontSize: 15),
       decoration: InputDecoration(
         suffixText: 'hours',
-        suffixStyle: GoogleFonts.poppins(
+        suffixStyle: GoogleFonts.inter(
           fontSize: 13,
           color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
         ),
         hintText: 'e.g. 8.5',
-        hintStyle: GoogleFonts.poppins(
+        hintStyle: GoogleFonts.inter(
             fontSize: 15,
             color: isDark ? AppColors.darkTextHint : AppColors.textHint),
         filled: true,

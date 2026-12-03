@@ -1,15 +1,28 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../core/constants/app_colors.dart';
+import 'package:provider/provider.dart';
+
+import 'core/constants/app_colors.dart';
+import 'models/transaction_model.dart';
+import 'providers/sms_draft_provider.dart';
+import 'providers/transaction_provider.dart';
+import 'providers/wallet_provider.dart';
 import 'screens/dashboard_screen.dart';
-import 'screens/transaction_history_screen.dart';
-import 'screens/wallets_screen.dart';
+import 'screens/more_screen.dart';
+import 'screens/quick_add_transaction_sheet.dart';
 import 'screens/reports_screen.dart';
-import 'screens/budgets_screen.dart';
-import 'widgets/app_drawer.dart';
+import 'screens/sms_capture_screen.dart';
+import 'screens/sms_review_inbox_screen.dart';
+import 'screens/transaction_history_screen.dart';
+import 'screens/transfer_money_screen.dart';
+import 'widgets/ui_kit.dart';
 
 final GlobalKey<ScaffoldState> mainScaffoldKey = GlobalKey<ScaffoldState>();
 
+/// App shell: four tabs in a floating rounded bar, plus a separate round
+/// "+" button that opens a short menu of ways to add money in or out.
 class MainScaffold extends StatefulWidget {
   const MainScaffold({super.key});
 
@@ -18,46 +31,30 @@ class MainScaffold extends StatefulWidget {
 }
 
 class MainScaffoldState extends State<MainScaffold> {
-  int _currentIndex = 0;
+  /// Tab indices.
+  static const int homeTab = 0;
+  static const int insightsTab = 1;
+  static const int timelineTab = 2;
+  static const int moreTab = 3;
+
+  int _currentIndex = homeTab;
 
   static final List<Widget> _screens = [
     const DashboardScreen(),
-    const TransactionHistoryScreen(),
-    const BudgetsScreen(),
     const ReportsScreen(),
-    const WalletsScreen(),
+    const TransactionHistoryScreen(),
+    const MoreScreen(),
   ];
 
   static const List<_NavItem> _navItems = [
-    _NavItem(
-      icon: Icons.home_outlined,
-      activeIcon: Icons.home_rounded,
-      label: 'Dashboard',
-    ),
-    _NavItem(
-      icon: Icons.grid_view_outlined,
-      activeIcon: Icons.grid_view_rounded,
-      label: 'Transactions',
-    ),
-    _NavItem(
-      icon: Icons.pie_chart_outline,
-      activeIcon: Icons.pie_chart_rounded,
-      label: 'Budgets',
-    ),
-    _NavItem(
-      icon: Icons.bar_chart_outlined,
-      activeIcon: Icons.bar_chart_rounded,
-      label: 'Reports',
-    ),
-    _NavItem(
-      icon: Icons.account_balance_wallet_outlined,
-      activeIcon: Icons.account_balance_wallet_rounded,
-      label: 'Wallets',
-    ),
+    _NavItem(Icons.home_outlined, Icons.home_rounded, 'Home'),
+    _NavItem(Icons.pie_chart_outline_rounded, Icons.pie_chart_rounded,
+        'Insights'),
+    _NavItem(Icons.receipt_long_outlined, Icons.receipt_long_rounded,
+        'Timeline'),
+    _NavItem(Icons.more_horiz_rounded, Icons.more_horiz_rounded, 'More'),
   ];
 
-  /// Tab indices:
-  /// 0 = Dashboard, 1 = Transactions, 2 = Budgets, 3 = Reports, 4 = Wallets
   void setTab(int index) {
     setState(() => _currentIndex = index);
   }
@@ -66,94 +63,142 @@ class MainScaffoldState extends State<MainScaffold> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: mainScaffoldKey,
-      drawer: const AppDrawer(),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: IndexedStack(
         index: _currentIndex,
         children: _screens,
       ),
-      bottomNavigationBar: _buildBottomNav(),
+      bottomNavigationBar: _buildBottomBar(context),
     );
   }
 
-  Widget _buildBottomNav() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.07),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: _navItems.asMap().entries.map((entry) {
-              final index = entry.key;
-              final item = entry.value;
-              final isActive = _currentIndex == index;
+  Widget _buildBottomBar(BuildContext context) {
+    final isDark = AppUi.isDark(context);
+    final barColor = isDark ? AppColors.darkSurface : AppColors.surface;
 
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => setState(() => _currentIndex = index),
-                  behavior: HitTestBehavior.opaque,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isActive
-                          ? AppColors.primary.withOpacity(0.1)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 200),
-                          child: Icon(
-                            isActive ? item.activeIcon : item.icon,
-                            key: ValueKey(isActive),
-                            color: isActive
-                                ? AppColors.primary
-                                : Theme.of(context).textTheme.bodySmall?.color,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text(
-                            item.label,
-                            maxLines: 1,
-                            softWrap: false,
-                            style: GoogleFonts.poppins(
-                              fontSize: 10,
-                              fontWeight:
-                                  isActive ? FontWeight.w600 : FontWeight.w400,
-                              color: isActive
+    return Container(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          child: Row(
+            children: [
+              // Floating pill with the four tabs.
+              Expanded(
+                child: Container(
+                  height: 68,
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: barColor,
+                    borderRadius: BorderRadius.circular(40),
+                    border: Border.all(color: AppUi.border(context)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black
+                            .withValues(alpha: isDark ? 0.35 : 0.08),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: List.generate(_navItems.length, (i) {
+                      final item = _navItems[i];
+                      final active = i == _currentIndex;
+                      final color = active
+                          ? (isDark ? Colors.white : AppColors.primary)
+                          : AppUi.textHint(context);
+                      return Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => _currentIndex = i),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 220),
+                            curve: Curves.easeOut,
+                            decoration: BoxDecoration(
+                              color: active
                                   ? AppColors.primary
-                                  : Theme.of(
-                                      context,
-                                    ).textTheme.bodySmall?.color,
+                                      .withValues(alpha: isDark ? 0.24 : 0.12)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(34),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(active ? item.activeIcon : item.icon,
+                                    size: 22, color: color),
+                                const SizedBox(height: 3),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    item.label,
+                                    maxLines: 1,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      fontWeight: active
+                                          ? FontWeight.w600
+                                          : FontWeight.w500,
+                                      color: color,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                      ],
-                    ),
+                      );
+                    }),
                   ),
                 ),
-              );
-            }).toList(),
+              ),
+              const SizedBox(width: 12),
+              // Separate round add button.
+              _AddButton(onTap: () => _openAddMenu(context)),
+            ],
           ),
         ),
       ),
     );
+  }
+
+  /// Short menu of ways to record money, shown over a blurred screen.
+  Future<void> _openAddMenu(BuildContext context) async {
+    final choice = await showGeneralDialog<_AddChoice>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close',
+      barrierColor: Colors.black.withValues(alpha: 0.35),
+      transitionDuration: const Duration(milliseconds: 200),
+      pageBuilder: (ctx, _, __) => const _AddMenu(),
+      transitionBuilder: (ctx, anim, _, child) =>
+          FadeTransition(opacity: anim, child: child),
+    );
+    if (choice == null || !context.mounted) return;
+
+    final txProvider = context.read<TransactionProvider>();
+    final walletProvider = context.read<WalletProvider>();
+    switch (choice) {
+      case _AddChoice.expense:
+        await showQuickAddSheet(context, TransactionType.expense);
+      case _AddChoice.income:
+        await showQuickAddSheet(context, TransactionType.income);
+      case _AddChoice.transfer:
+        await Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const TransferMoneyScreen()),
+        );
+      case _AddChoice.sms:
+        final pending = context.read<SmsDraftProvider>().pendingCount;
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => pending > 0
+                ? const SmsReviewInboxScreen()
+                : const SmsCaptureScreen(),
+          ),
+        );
+    }
+    await txProvider.loadAll();
+    await walletProvider.loadWallets();
   }
 }
 
@@ -161,6 +206,129 @@ class _NavItem {
   final IconData icon;
   final IconData activeIcon;
   final String label;
-  const _NavItem(
-      {required this.icon, required this.activeIcon, required this.label});
+  const _NavItem(this.icon, this.activeIcon, this.label);
+}
+
+class _AddButton extends StatelessWidget {
+  final VoidCallback onTap;
+  final bool open;
+  const _AddButton({required this.onTap, this.open = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = AppUi.isDark(context);
+    return Material(
+      color: isDark ? Colors.white : AppColors.textPrimary,
+      shape: const CircleBorder(),
+      elevation: 6,
+      shadowColor: Colors.black.withValues(alpha: 0.4),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 68,
+          height: 68,
+          child: Icon(
+            open ? Icons.close_rounded : Icons.add_rounded,
+            size: 32,
+            color: isDark ? AppColors.textPrimary : Colors.white,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+enum _AddChoice { expense, income, transfer, sms }
+
+class _AddMenu extends StatelessWidget {
+  const _AddMenu();
+
+  @override
+  Widget build(BuildContext context) {
+    final pending = context.watch<SmsDraftProvider>().pendingCount;
+    final options = <(_AddChoice, IconData, String, Color)>[
+      (
+        _AddChoice.sms,
+        Icons.sms_rounded,
+        pending > 0 ? 'From SMS ($pending)' : 'From SMS',
+        AppColors.primary,
+      ),
+      (
+        _AddChoice.transfer,
+        Icons.swap_horiz_rounded,
+        'Transfer',
+        AppUi.textPrimary(context),
+      ),
+      (_AddChoice.income, Icons.south_west_rounded, 'Income', AppColors.income),
+      (
+        _AddChoice.expense,
+        Icons.north_east_rounded,
+        'Expense',
+        AppColors.expense,
+      ),
+    ];
+
+    return BackdropFilter(
+      filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+      child: Material(
+        type: MaterialType.transparency,
+        child: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                for (final o in options)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 14, right: 6),
+                    child: GestureDetector(
+                      onTap: () => Navigator.of(context).pop(o.$1),
+                      behavior: HitTestBehavior.opaque,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            o.$3,
+                            style: GoogleFonts.inter(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                              shadows: const [
+                                Shadow(color: Colors.black54, blurRadius: 8),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: AppUi.card(context),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: AppUi.border(context)),
+                            ),
+                            child: Icon(o.$2, color: o.$4, size: 26),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 6),
+                // Same spot as the + button, now a close button.
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: _AddButton(
+                    open: true,
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

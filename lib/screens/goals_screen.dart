@@ -9,6 +9,7 @@ import '../providers/goal_provider.dart';
 import '../providers/settings_provider.dart';
 import 'add_edit_goal_screen.dart';
 import 'goal_detail_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class GoalsScreen extends StatefulWidget {
   const GoalsScreen({super.key});
@@ -62,7 +63,7 @@ class _GoalsScreenState extends State<GoalsScreen>
                   const SizedBox(height: 24),
                   Text(
                     'Your Goals',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 17,
                       fontWeight: FontWeight.w700,
                       color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -96,9 +97,9 @@ class _GoalsScreenState extends State<GoalsScreen>
       scrolledUnderElevation: 0,
       title: Text(
         'Goals',
-        style: GoogleFonts.poppins(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
+        style: GoogleFonts.inter(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
           color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
         ),
       ),
@@ -145,13 +146,6 @@ class _GoalsSummaryCard extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: AppColors.primaryGradient,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.35),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
       ),
       child: Row(
         children: [
@@ -164,7 +158,7 @@ class _GoalsSummaryCard extends StatelessWidget {
                   'Total Saved',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 13,
                     color: Colors.white.withOpacity(0.8),
                     fontWeight: FontWeight.w500,
@@ -179,7 +173,7 @@ class _GoalsSummaryCard extends StatelessWidget {
                         symbol: settings.currencySymbol),
                     maxLines: 1,
                     softWrap: false,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
@@ -206,7 +200,7 @@ class _GoalsSummaryCard extends StatelessWidget {
                   'Active Goals',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 13,
                     color: Colors.white.withOpacity(0.8),
                     fontWeight: FontWeight.w500,
@@ -220,7 +214,7 @@ class _GoalsSummaryCard extends StatelessWidget {
                     '${provider.activeGoalCount}',
                     maxLines: 1,
                     softWrap: false,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 22,
                       fontWeight: FontWeight.w800,
                       color: Colors.white,
@@ -277,17 +271,7 @@ class _GoalCard extends StatelessWidget {
       },
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 10,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+        decoration: AppUi.cardDecoration(context),
         child: Row(
           children: [
             // Category icon
@@ -310,7 +294,7 @@ class _GoalCard extends StatelessWidget {
                     goal.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -325,7 +309,7 @@ class _GoalCard extends StatelessWidget {
                       '${CurrencyFormatter.format(goal.targetAmount, symbol: settings.currencySymbol)}',
                       maxLines: 1,
                       softWrap: false,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 12,
                         color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                       ),
@@ -346,7 +330,7 @@ class _GoalCard extends StatelessWidget {
                     'Target Date: ${CurrencyFormatter.shortDate(goal.targetDate)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 11,
                       color: AppColors.primary,
                       fontWeight: FontWeight.w500,
@@ -401,7 +385,7 @@ class _CircularProgressRing extends StatelessWidget {
           ),
           Text(
             '${(percent * 100).round()}%',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 10,
               fontWeight: FontWeight.w700,
               color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -482,7 +466,7 @@ class _EmptyGoals extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'No Goals Yet',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 16,
               fontWeight: FontWeight.w700,
               color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -491,7 +475,7 @@ class _EmptyGoals extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             'Set a savings goal and start tracking\nyour progress',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 13,
               color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
             ),
@@ -519,7 +503,7 @@ class _AddGoalButton extends StatelessWidget {
         icon: const Icon(Icons.add, size: 20),
         label: Text(
           'Add Goal',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 16,
             fontWeight: FontWeight.w600,
           ),

@@ -11,6 +11,7 @@ import '../core/utils/currency_formatter.dart';
 import '../models/transaction_model.dart';
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../widgets/ui_kit.dart';
 
 class MonthComparisonScreen extends StatefulWidget {
   const MonthComparisonScreen({super.key});
@@ -154,7 +155,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
         ),
         child: Text(
           '${isUp ? '▲' : isDown ? '▼' : '●'} ${change.abs().toStringAsFixed(1)}%',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 11,
             fontWeight: FontWeight.w600,
             color: color,
@@ -171,9 +172,9 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
         scrolledUnderElevation: 0,
         title: Text(
           'Month Comparison',
-          style: GoogleFonts.poppins(
-            fontSize: 20,
-            fontWeight: FontWeight.w700,
+          style: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
             color: textPrimary,
           ),
         ),
@@ -220,7 +221,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
               children: [
                 Text(
                   'Income vs Expense',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: textPrimary,
@@ -232,7 +233,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
                   '${DateFormat('MMM yyyy').format(_monthB)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(fontSize: 12, color: textSub),
+                  style: GoogleFonts.inter(fontSize: 12, color: textSub),
                 ),
                 const SizedBox(height: 20),
                 SizedBox(
@@ -268,7 +269,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
                             return BarTooltipItem(
                               '${labels[groupIndex]}\n'
                               '${CurrencyFormatter.format(values[groupIndex], symbol: symbol)}',
-                              GoogleFonts.poppins(
+                              GoogleFonts.inter(
                                 fontSize: 12,
                                 color: isDark ? Colors.white : Colors.black,
                               ),
@@ -287,7 +288,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
                                 CurrencyFormatter.formatCompact(value,
                                         symbol: '')
                                     .trim(),
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                   fontSize: 10,
                                   color: textSub,
                                 ),
@@ -315,7 +316,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
                                 child: Text(
                                   labels[value.toInt()],
                                   textAlign: TextAlign.center,
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 9,
                                     color: textSub,
                                   ),
@@ -441,7 +442,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
                         'Net Savings',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: textPrimary,
@@ -489,7 +490,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
               children: [
                 Text(
                   'Category Breakdown',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: textPrimary,
@@ -501,7 +502,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
                   '${DateFormat('MMM yyyy').format(_monthB)}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(fontSize: 12, color: textSub),
+                  style: GoogleFonts.inter(fontSize: 12, color: textSub),
                 ),
                 const SizedBox(height: 16),
                 if (allCats.isEmpty)
@@ -510,7 +511,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
                     child: Center(
                       child: Text(
                         'No expense data in selected months',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 13, color: textSub),
                       ),
                     ),
@@ -535,7 +536,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
                                   cat,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w600,
                                     color: textPrimary,
@@ -569,7 +570,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
                                       '${CurrencyFormatter.format(aVal, symbol: symbol)}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.poppins(
+                                      style: GoogleFonts.inter(
                                           fontSize: 11, color: textSub),
                                     ),
                                   ],
@@ -597,7 +598,7 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
                                       '${CurrencyFormatter.format(bVal, symbol: symbol)}',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.poppins(
+                                      style: GoogleFonts.inter(
                                           fontSize: 11, color: textSub),
                                     ),
                                   ],
@@ -667,7 +668,7 @@ class _MonthSelectorCard extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: textSub,
@@ -687,7 +688,7 @@ class _MonthSelectorCard extends StatelessWidget {
                       DateFormat('MMM yyyy').format(month),
                       maxLines: 1,
                       softWrap: false,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: textPrimary,
@@ -711,25 +712,9 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color:
-                Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-        border: Border.all(
-          color: (Theme.of(context).dividerTheme.color ?? const Color(0xFFF0F0F0))
-              .withValues(alpha: 0.5),
-        ),
-      ),
+      decoration: AppUi.cardDecoration(context),
       child: child,
     );
   }
@@ -792,7 +777,7 @@ class _MetricCard extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: textSub,
@@ -810,7 +795,7 @@ class _MetricCard extends StatelessWidget {
                 child: Text(
                   '${isUp ? '▲' : isDown ? '▼' : ''} '
                   '${change.abs().toStringAsFixed(1)}%',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 10,
                     fontWeight: FontWeight.w600,
                     color: badgeColor,
@@ -827,7 +812,7 @@ class _MetricCard extends StatelessWidget {
               CurrencyFormatter.format(valueA, symbol: symbol),
               maxLines: 1,
               softWrap: false,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: color,
@@ -839,7 +824,7 @@ class _MetricCard extends StatelessWidget {
             monthALabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.poppins(fontSize: 10, color: textSub),
+            style: GoogleFonts.inter(fontSize: 10, color: textSub),
           ),
           const SizedBox(height: 8),
           Container(height: 1, color: dividerColor),
@@ -851,7 +836,7 @@ class _MetricCard extends StatelessWidget {
               CurrencyFormatter.format(valueB, symbol: symbol),
               maxLines: 1,
               softWrap: false,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: textSub,
@@ -862,7 +847,7 @@ class _MetricCard extends StatelessWidget {
             monthBLabel,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.poppins(fontSize: 10, color: textSub),
+            style: GoogleFonts.inter(fontSize: 10, color: textSub),
           ),
         ],
       ),
@@ -895,7 +880,7 @@ class _NetRow extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.poppins(fontSize: 11, color: textSub),
+          style: GoogleFonts.inter(fontSize: 11, color: textSub),
         ),
         const SizedBox(height: 4),
         FittedBox(
@@ -905,7 +890,7 @@ class _NetRow extends StatelessWidget {
             CurrencyFormatter.formatWithSign(amount, symbol: symbol),
             maxLines: 1,
             softWrap: false,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 18,
               fontWeight: FontWeight.w700,
               color: color,

@@ -10,6 +10,7 @@ import '../providers/transaction_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/wallet_provider.dart';
 import 'categories_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class AddTransactionScreen extends StatefulWidget {
   final TransactionType initialType;
@@ -193,7 +194,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(message,
-            style: GoogleFonts.poppins(fontSize: 14, color: Colors.white)),
+            style: GoogleFonts.inter(fontSize: 14, color: Colors.white)),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -244,7 +245,8 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back,
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded,
               color: Theme.of(context).textTheme.titleLarge?.color ??
                   Colors.white),
           onPressed: () => Navigator.pop(context),
@@ -253,7 +255,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
           isEditing
               ? (isExpense ? 'Edit Expense' : 'Edit Income')
               : (isExpense ? 'Add Expense' : 'Add Income'),
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
             color:
@@ -359,7 +361,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
                         )
                       : Text(
                           isExpense ? 'Save Expense' : 'Save Income',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                           ),
@@ -392,7 +394,7 @@ class _Label extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: GoogleFonts.poppins(
+      style: GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.w500,
         color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -411,14 +413,14 @@ class _AmountField extends StatelessWidget {
       controller: controller,
       keyboardType: TextInputType.number,
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: GoogleFonts.poppins(
+      style: GoogleFonts.inter(
         fontSize: 18,
         fontWeight: FontWeight.w500,
         color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
       ),
       decoration: InputDecoration(
         hintText: '0',
-        hintStyle: GoogleFonts.poppins(
+        hintStyle: GoogleFonts.inter(
             fontSize: 18,
             color:
                 Theme.of(context).textTheme.bodySmall?.color ?? Colors.white),
@@ -486,7 +488,7 @@ class _CategoryDropdown extends StatelessWidget {
                   Colors.white),
           hint: Text(
             'Select category',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
                 fontSize: 15,
                 color: Theme.of(context).textTheme.bodySmall?.color ??
                     Colors.white),
@@ -524,7 +526,7 @@ class _CategoryDropdown extends StatelessWidget {
                         'Manage Categories',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                             color: AppColors.primary),
@@ -570,7 +572,7 @@ class _CatRow extends StatelessWidget {
             cat.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 15,
               fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
               color:
@@ -651,7 +653,7 @@ class _PayRow extends StatelessWidget {
             method.name,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 15,
               fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
               color:
@@ -692,7 +694,7 @@ class _DatePickerField extends StatelessWidget {
                 DateFormat('d MMM yyyy').format(selectedDate),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 15,
                   color: Theme.of(context).textTheme.titleLarge?.color ??
                       Colors.white,
@@ -759,13 +761,13 @@ class _NoteFieldState extends State<_NoteField> {
             focusNode: focusNode,
             maxLines: 4,
             minLines: 1,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
                 fontSize: 15,
                 color: Theme.of(context).textTheme.titleLarge?.color ??
                     Colors.white),
             decoration: InputDecoration(
               hintText: widget.hint,
-              hintStyle: GoogleFonts.poppins(
+              hintStyle: GoogleFonts.inter(
                   color: Theme.of(context).textTheme.bodySmall?.color ??
                       Colors.white,
                   fontSize: 14),
@@ -813,7 +815,7 @@ class _NoteFieldState extends State<_NoteField> {
                       child: Padding(
                         padding: const EdgeInsets.all(16.0),
                         child: Text(option,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                                 color: Theme.of(context)
                                         .textTheme
                                         .titleLarge

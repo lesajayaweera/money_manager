@@ -131,7 +131,7 @@ class _SmsMessagesScreenState extends State<SmsMessagesScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text('Bank SMS',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
@@ -269,14 +269,14 @@ class _SmsMessagesScreenState extends State<SmsMessagesScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(item.bank ?? item.sender,
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                   fontSize: 16, fontWeight: FontWeight.w700)),
                           const SizedBox(height: 2),
                           Text(
                             '${CurrencyFormatter.relativeDate(item.receivedAt)} · '
                             '${CurrencyFormatter.time(item.receivedAt)}'
                             '${item.isBank ? '' : ' · ${item.sender}'}',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
                                 color: Theme.of(context)
@@ -304,14 +304,14 @@ class _SmsMessagesScreenState extends State<SmsMessagesScreen> {
                     border: Border.all(color: borderColor),
                   ),
                   child: Text(item.redactedBody,
-                      style: GoogleFonts.poppins(fontSize: 13, height: 1.5)),
+                      style: GoogleFonts.inter(fontSize: 13, height: 1.5)),
                 ),
                 if (!item.isBank) ...[
                   const SizedBox(height: 14),
                   Text(
                     'This sender is not one of the banks we track, so its '
                     'messages are filtered out and never captured.',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 12,
                         color: Theme.of(context).textTheme.bodySmall?.color,
                         fontWeight: FontWeight.w600),
@@ -406,7 +406,7 @@ class _FilterChip extends StatelessWidget {
           ),
         ),
         child: Text(label,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: selected
@@ -436,7 +436,7 @@ class _StatusChip extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(label,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
               fontSize: 10,
               fontWeight: FontWeight.w700,
               color: dimmed ? AppColors.textSecondary : color)),
@@ -504,14 +504,14 @@ class _MessageTile extends StatelessWidget {
                             item.bank ?? item.sender,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                                 fontSize: 14, fontWeight: FontWeight.w700),
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           CurrencyFormatter.time(item.receivedAt),
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color:
@@ -522,7 +522,7 @@ class _MessageTile extends StatelessWidget {
                     const SizedBox(height: 3),
                     Text(
                       CurrencyFormatter.relativeDate(item.receivedAt),
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
                           color: Theme.of(context).textTheme.bodySmall?.color),
@@ -532,7 +532,7 @@ class _MessageTile extends StatelessWidget {
                       item.redactedBody,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 12,
                           height: 1.35,
                           color: Theme.of(context).textTheme.bodySmall?.color),
@@ -612,13 +612,13 @@ class _PermissionBanner extends StatelessWidget {
             const Icon(Icons.sms_rounded, color: AppColors.expense, size: 30),
             const SizedBox(height: 12),
             Text('SMS permission needed',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 15, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text(
               'We need SMS read permission to show the messages sent by '
               'your banks.',
-              style: GoogleFonts.poppins(fontSize: 12, height: 1.4),
+              style: GoogleFonts.inter(fontSize: 12, height: 1.4),
             ),
             const SizedBox(height: 14),
             SizedBox(
@@ -633,7 +633,7 @@ class _PermissionBanner extends StatelessWidget {
                       borderRadius: BorderRadius.circular(10)),
                 ),
                 child: Text('Grant',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 13, fontWeight: FontWeight.w600)),
               ),
             ),
@@ -658,14 +658,14 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 12),
             Text('No messages found',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 15, fontWeight: FontWeight.w700)),
             const SizedBox(height: 4),
             Text(
               'Nothing from the tracked banks (or any other sender) in the '
               'last 7 days.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   fontSize: 12,
                   color: Theme.of(context).textTheme.bodySmall?.color,
                   height: 1.4),

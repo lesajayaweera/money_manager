@@ -6,6 +6,7 @@ import '../models/category_model.dart';
 import '../providers/category_provider.dart';
 import 'add_edit_category_screen.dart';
 import 'category_detail_screen.dart';
+import '../widgets/ui_kit.dart';
 
 enum _CatFilter { all, defaultCat, custom }
 
@@ -123,7 +124,7 @@ class _CategoriesScreenState extends State<CategoriesScreen>
                       ),
                       child: Text(
                         labels[f]!,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
                           color: selected
@@ -187,7 +188,7 @@ class _CategoriesScreenState extends State<CategoriesScreen>
               icon: const Icon(Icons.add_rounded, color: Colors.white),
               label: Text(
                 isExpense ? 'Add Expense Category' : 'Add Income Category',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                   color: Colors.white,
@@ -212,14 +213,15 @@ class _CategoriesScreenState extends State<CategoriesScreen>
       elevation: 0,
       scrolledUnderElevation: 0,
       leading: IconButton(
-        icon: Icon(Icons.arrow_back,
+        style: AppUi.roundIconStyle(context),
+        icon: Icon(Icons.chevron_left_rounded,
             color:
                 Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
         onPressed: () => Navigator.pop(context),
       ),
       title: Text(
         isExpense ? 'Expense Categories' : 'Income Categories',
-        style: GoogleFonts.poppins(
+        style: GoogleFonts.inter(
           fontSize: 18,
           fontWeight: FontWeight.w600,
           color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -233,9 +235,9 @@ class _CategoriesScreenState extends State<CategoriesScreen>
             Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey,
         indicatorColor: AppColors.primary,
         labelStyle:
-            GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 14),
+            GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14),
         unselectedLabelStyle:
-            GoogleFonts.poppins(fontWeight: FontWeight.w400, fontSize: 14),
+            GoogleFonts.inter(fontWeight: FontWeight.w400, fontSize: 14),
         tabs: const [
           Tab(text: 'Expense'),
           Tab(text: 'Income'),
@@ -273,13 +275,13 @@ class _SearchBar extends StatelessWidget {
       child: TextField(
         controller: controller,
         onChanged: onChanged,
-        style: GoogleFonts.poppins(
+        style: GoogleFonts.inter(
             fontSize: 14,
             color:
                 Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
         decoration: InputDecoration(
           hintText: hint,
-          hintStyle: GoogleFonts.poppins(
+          hintStyle: GoogleFonts.inter(
               fontSize: 14,
               color:
                   Theme.of(context).textTheme.bodySmall?.color ?? Colors.white),
@@ -338,7 +340,7 @@ class _CategoryTile extends StatelessWidget {
                       category.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
                         color: Theme.of(context).textTheme.titleLarge?.color ??
@@ -382,7 +384,7 @@ class _Tag extends StatelessWidget {
       ),
       child: Text(
         isDefault ? 'Default' : 'Custom',
-        style: GoogleFonts.poppins(
+        style: GoogleFonts.inter(
           fontSize: 11,
           fontWeight: FontWeight.w500,
           color: isDefault
@@ -419,7 +421,7 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'No categories found',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 16,
               fontWeight: FontWeight.w600,
               color:
@@ -431,7 +433,7 @@ class _EmptyState extends StatelessWidget {
             isExpense
                 ? 'Add your first expense category'
                 : 'Add your first income category',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 13,
               color:
                   Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,

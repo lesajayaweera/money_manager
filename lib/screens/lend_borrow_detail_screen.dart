@@ -9,6 +9,7 @@ import '../providers/transaction_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/wallet_provider.dart';
 import 'add_lend_borrow_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class LendBorrowDetailScreen extends StatefulWidget {
   final LendBorrowModel entry;
@@ -66,7 +67,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
               const SizedBox(height: 20),
               Text(
                 'Add Repayment',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -75,7 +76,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
               const SizedBox(height: 16),
               Text(
                 'Amount (Rs.)',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -85,12 +86,12 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
               TextField(
                 controller: controller,
                 keyboardType: TextInputType.number,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 16, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
                 decoration: InputDecoration(
                   hintText: '0',
                   hintStyle:
-                      GoogleFonts.poppins(color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white, fontSize: 15),
+                      GoogleFonts.inter(color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white, fontSize: 15),
                   filled: true,
                   fillColor: Theme.of(context).scaffoldBackgroundColor,
                   contentPadding: const EdgeInsets.symmetric(
@@ -104,7 +105,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
               const SizedBox(height: 16),
               Text(
                 'Account Type',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -132,14 +133,14 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                         value: effectiveSelected,
                         isExpanded: true,
                         hint: Text('Select wallet',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                                 color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white, fontSize: 15)),
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 6),
                         items: wallets.map((w) => DropdownMenuItem<String>(
                           value: w.name,
                           child: Text(w.name,
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                   fontSize: 15, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white)),
                         )).toList(),
                         onChanged: (w) => setSheetState(() => selectedWalletName = w),
@@ -188,7 +189,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                   ),
                   child: Text(
                     'Save Repayment',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                         color: Colors.white),
@@ -210,19 +211,19 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text(
           'Reminder Sent',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
               fontSize: 17, fontWeight: FontWeight.w700),
         ),
         content: Text(
           'A reminder has been sent to ${_entry.personName}.',
-          style: GoogleFonts.poppins(fontSize: 14, color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white),
+          style: GoogleFonts.inter(fontSize: 14, color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: Text(
               'OK',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   color: AppColors.primary, fontWeight: FontWeight.w600),
             ),
           ),
@@ -267,7 +268,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                       color: AppColors.primary, size: 18),
                 ),
                 title: Text('Edit Entry',
-                    style: GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
                 onTap: () async {
                   Navigator.pop(context);
                   final result = await Navigator.of(context).push<bool>(
@@ -300,7 +301,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                       color: AppColors.expense, size: 18),
                 ),
                 title: Text('Delete Entry',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         color: AppColors.expense,
                         fontWeight: FontWeight.w500)),
                 onTap: () async {
@@ -311,11 +312,11 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16)),
                       title: Text('Delete Entry',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontWeight: FontWeight.w700)),
                       content: Text(
                         'Delete entry for "${_entry.personName}"? This cannot be undone.',
-                        style: GoogleFonts.poppins(),
+                        style: GoogleFonts.inter(),
                       ),
                       actions: [
                         TextButton(
@@ -324,7 +325,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                         TextButton(
                           onPressed: () => Navigator.pop(ctx, true),
                           child: Text('Delete',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                   color: AppColors.expense)),
                         ),
                       ],
@@ -376,12 +377,13 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Entry Details',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
             color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -404,17 +406,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
             // ── Person header card ────────────────────────────────────────────
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
+              decoration: AppUi.cardDecoration(context),
               child: Column(
                 children: [
                   Row(
@@ -430,7 +422,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                         child: Center(
                           child: Text(
                             initials,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 20,
                               fontWeight: FontWeight.w700,
                               color: Colors.white,
@@ -448,7 +440,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                               _entry.personName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -457,7 +449,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                             const SizedBox(height: 2),
                             Text(
                               isLent ? 'Lent to' : 'Borrowed from',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 13,
                                 color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                               ),
@@ -485,7 +477,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                                   'Accumulated',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12,
                                     color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                                   ),
@@ -498,7 +490,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                                         symbol: settings.currencySymbol),
                                     maxLines: 1,
                                     softWrap: false,
-                                    style: GoogleFonts.poppins(
+                                    style: GoogleFonts.inter(
                                       fontSize: 24,
                                       fontWeight: FontWeight.w800,
                                       color: AppColors.primary,
@@ -517,7 +509,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                                   'Total',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12,
                                     color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                                   ),
@@ -530,7 +522,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                                         symbol: settings.currencySymbol),
                                     maxLines: 1,
                                     softWrap: false,
-                                    style: GoogleFonts.poppins(
+                                    style: GoogleFonts.inter(
                                       fontSize: 18,
                                       fontWeight: FontWeight.w700,
                                       color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -565,17 +557,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
 
             // ── Details card ──────────────────────────────────────────────────
             Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
+              decoration: AppUi.cardDecoration(context),
               child: Column(
                 children: [
                   _DetailRow(
@@ -605,7 +587,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                         const SizedBox(width: 6),
                         Text(
                           isLent ? 'Lent' : 'Borrowed',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                             color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -635,7 +617,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                         const SizedBox(width: 6),
                         Text(
                           CurrencyFormatter.shortDate(_entry.date),
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                               color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
@@ -664,7 +646,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                         const SizedBox(width: 6),
                         Text(
                           CurrencyFormatter.shortDate(_entry.dueDate),
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                               color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
@@ -691,7 +673,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                         const SizedBox(width: 6),
                         Text(
                           _entry.status.label,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                               color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
@@ -708,7 +690,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                       _entry.note?.isNotEmpty == true
                           ? _entry.note!
                           : '—',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
                           color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
@@ -735,7 +717,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                         const SizedBox(width: 6),
                         Text(
                           _entry.paymentMethod ?? 'Cash',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
                               color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
@@ -758,7 +740,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                     icon: const Icon(Icons.add_rounded, size: 18),
                     label: Text(
                       'Add Repayment',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                     style: ElevatedButton.styleFrom(
@@ -781,7 +763,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                     icon: const Icon(Icons.notifications_outlined, size: 18),
                     label: Text(
                       'Send Reminder',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 13, fontWeight: FontWeight.w600),
                     ),
                     style: OutlinedButton.styleFrom(
@@ -800,7 +782,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
             // ── History ───────────────────────────────────────────────────────
             Text(
               'History',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -808,17 +790,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
             ),
             const SizedBox(height: 12),
             Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
+              decoration: AppUi.cardDecoration(context),
               child: Padding(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -843,7 +815,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                         children: [
                           Text(
                             isLent ? 'Lent' : 'Borrowed',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -852,7 +824,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                           const SizedBox(height: 2),
                           Text(
                             '${CurrencyFormatter.shortDate(_entry.date)} • ${_entry.paymentMethod ?? 'Cash'}',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 12,
                               color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                             ),
@@ -863,7 +835,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                     // Amount
                     Text(
                       '+${CurrencyFormatter.format(_entry.amount, symbol: settings.currencySymbol)}',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: AppColors.income,
@@ -878,17 +850,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
             if (isSettled) ...[
               const SizedBox(height: 8),
               Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
+                decoration: AppUi.cardDecoration(context),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16, vertical: 14),
@@ -911,7 +873,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                           children: [
                             Text(
                               'Settled',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -919,7 +881,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                             ),
                             Text(
                               CurrencyFormatter.relativeDate(DateTime.now()),
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 12,
                                 color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                               ),
@@ -929,7 +891,7 @@ class _LendBorrowDetailScreenState extends State<LendBorrowDetailScreen> {
                       ),
                       Text(
                         '-${CurrencyFormatter.format(_entry.amount, symbol: settings.currencySymbol)}',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
                           color: AppColors.expense,
@@ -975,7 +937,7 @@ class _DetailRow extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 14,
                 color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
               ),
@@ -1008,7 +970,7 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         status.label,
-        style: GoogleFonts.poppins(
+        style: GoogleFonts.inter(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: status.color,

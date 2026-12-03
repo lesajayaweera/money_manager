@@ -12,6 +12,7 @@ import '../providers/salary_plan_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../widgets/ui_kit.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -52,8 +53,8 @@ class _SettingsScreenState extends State<SettingsScreen>
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back_rounded,
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded,
             color: textPrimary,
             size: 26,
           ),
@@ -61,9 +62,9 @@ class _SettingsScreenState extends State<SettingsScreen>
         ),
         title: Text(
           'Settings',
-          style: GoogleFonts.poppins(
-            fontSize: 24,
-            fontWeight: FontWeight.w700,
+          style: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
             color: textPrimary,
           ),
         ),
@@ -184,7 +185,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             children: [
               Text(
                 'Theme Color',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).textTheme.titleLarge?.color,
@@ -193,7 +194,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               const SizedBox(height: 6),
               Text(
                 'Choose an accent color for the app',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   color: Theme.of(context).textTheme.bodyMedium?.color,
                 ),
@@ -259,7 +260,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                           name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 11,
                             fontWeight:
                                 isSelected ? FontWeight.w600 : FontWeight.w400,
@@ -299,7 +300,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             children: [
               Text(
                 'Select Currency',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).textTheme.titleLarge?.color,
@@ -311,7 +312,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                     title: Text(c['name']!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 15,
                           color: Theme.of(context).textTheme.bodyLarge?.color,
                         )),
@@ -337,13 +338,13 @@ class _SettingsScreenState extends State<SettingsScreen>
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         backgroundColor: Theme.of(context).colorScheme.surface,
         title: Text('Clear All Data',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontWeight: FontWeight.w700,
               color: Theme.of(context).textTheme.titleLarge?.color,
             )),
         content: Text(
           'This will permanently delete all your transactions. This action cannot be undone.',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             color: Theme.of(context).textTheme.bodyMedium?.color,
             fontSize: 14,
           ),
@@ -352,7 +353,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('Cancel',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     color: Theme.of(context).textTheme.bodyMedium?.color)),
           ),
           ElevatedButton(
@@ -364,7 +365,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               elevation: 0,
             ),
             child: Text('Clear',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     color: Colors.white, fontWeight: FontWeight.w600)),
           ),
         ],
@@ -388,7 +389,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('All data cleared',
-                style: GoogleFonts.poppins(fontSize: 14)),
+                style: GoogleFonts.inter(fontSize: 14)),
             behavior: SnackBarBehavior.floating,
             margin: const EdgeInsets.all(16),
             shape:
@@ -417,13 +418,6 @@ class _SettingsScreenState extends State<SettingsScreen>
                 decoration: BoxDecoration(
                   gradient: AppColors.primaryGradient,
                   borderRadius: BorderRadius.circular(18),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withOpacity(0.35),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
                 ),
                 child: const Icon(
                   Icons.account_balance_wallet_rounded,
@@ -434,7 +428,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               const SizedBox(height: 16),
               Text(
                 'Moneygrow',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 20,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).textTheme.titleLarge?.color,
@@ -443,7 +437,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               const SizedBox(height: 4),
               Text(
                 'Version 1.0.0',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   color: Theme.of(context).textTheme.bodySmall?.color,
                 ),
@@ -452,7 +446,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               Text(
                 'Manage your money smartly and easily.',
                 textAlign: TextAlign.center,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   color: Theme.of(context).textTheme.bodyMedium?.color,
                 ),
@@ -475,7 +469,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
                   label: Text(
                     'Seed Demo Data',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontWeight: FontWeight.w600,
                       fontSize: 14,
                     ),
@@ -498,7 +492,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   onPressed: () => Navigator.pop(ctx),
                   child: Text(
                     'Close',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       color: Theme.of(context).textTheme.bodyMedium?.color,
                       fontWeight: FontWeight.w500,
                     ),
@@ -508,7 +502,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               const SizedBox(height: 4),
               Text(
                 '© 2024 Moneygrow. All rights reserved.',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 11,
                   color: Theme.of(context).textTheme.bodySmall?.color,
                 ),
@@ -933,7 +927,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
             const SizedBox(width: 14),
             Text('Seeding demo data…',
-                style: GoogleFonts.poppins(fontSize: 14)),
+                style: GoogleFonts.inter(fontSize: 14)),
           ],
         ),
         duration: const Duration(seconds: 10),
@@ -958,7 +952,7 @@ class _SettingsScreenState extends State<SettingsScreen>
               const SizedBox(width: 10),
               Text(
                 '${seedTransactions.length} demo transactions added!',
-                style: GoogleFonts.poppins(fontSize: 14),
+                style: GoogleFonts.inter(fontSize: 14),
               ),
             ],
           ),
@@ -976,7 +970,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Error seeding data: $e',
-              style: GoogleFonts.poppins(fontSize: 14)),
+              style: GoogleFonts.inter(fontSize: 14)),
           backgroundColor: AppColors.expense,
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.all(16),
@@ -990,7 +984,7 @@ class _SettingsScreenState extends State<SettingsScreen>
   void _showComingSoon(BuildContext context) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('Coming soon!', style: GoogleFonts.poppins(fontSize: 14)),
+        content: Text('Coming soon!', style: GoogleFonts.inter(fontSize: 14)),
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1008,13 +1002,15 @@ class _SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text.toUpperCase(),
-      style: GoogleFonts.poppins(
-        fontSize: 11,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 1.2,
-        color: Theme.of(context).textTheme.bodySmall?.color,
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: Text(
+        text,
+        style: GoogleFonts.inter(
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+          color: AppUi.textSecondary(context),
+        ),
       ),
     );
   }
@@ -1026,21 +1022,9 @@ class _SettingsList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: isDark
-                ? Colors.black.withValues(alpha: 0.3)
-                : Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      clipBehavior: Clip.antiAlias,
+      decoration: AppUi.cardDecoration(context),
       child: Column(
         children: children,
       ),
@@ -1065,18 +1049,12 @@ class _DarkModeRow extends StatelessWidget {
       child: Row(
         children: [
           // Icon
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: (isDark ? AppColors.primaryLight : AppColors.primary)
-                  .withValues(alpha: 0.12),
-              shape: BoxShape.circle,
-            ),
+          SizedBox(
+            width: 28,
             child: Icon(
               isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-              color: isDark ? AppColors.primaryLight : AppColors.primary,
-              size: 18,
+              color: AppUi.textPrimary(context),
+              size: 22,
             ),
           ),
           const SizedBox(width: 14),
@@ -1084,7 +1062,7 @@ class _DarkModeRow extends StatelessWidget {
           Expanded(
             child: Text(
               'Dark Mode',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w500,
                 color: textPrimary,
@@ -1124,7 +1102,7 @@ class _ThemeColorRow extends StatelessWidget {
 
     return Column(
       children: [
-        Divider(height: 1, indent: 66, endIndent: 0, color: dividerColor),
+        Divider(height: 1, indent: 58, endIndent: 0, color: dividerColor),
         InkWell(
           onTap: onTap,
           child: Padding(
@@ -1132,17 +1110,12 @@ class _ThemeColorRow extends StatelessWidget {
             child: Row(
               children: [
                 // Icon
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: currentColor.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
+                SizedBox(
+                  width: 28,
                   child: Icon(
                     Icons.palette_rounded,
-                    color: currentColor,
-                    size: 18,
+                    color: AppUi.textPrimary(context),
+                    size: 22,
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -1150,7 +1123,7 @@ class _ThemeColorRow extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Theme Color',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
                       color: textPrimary,
@@ -1225,25 +1198,23 @@ class _SettingsRow extends StatelessWidget {
             bottomRight: isLast ? const Radius.circular(16) : Radius.zero,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
             child: Row(
               children: [
-                // Icon in circle
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
+                SizedBox(
+                  width: 28,
+                  child: Icon(
+                    icon,
+                    size: 22,
+                    color: labelColor ?? AppUi.textPrimary(context),
                   ),
-                  child: Icon(icon, color: iconColor, size: 18),
                 ),
                 const SizedBox(width: 14),
                 // Label
                 Expanded(
                   child: Text(
                     label,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
                       color: labelColor ?? textPrimary,
@@ -1260,7 +1231,7 @@ class _SettingsRow extends StatelessWidget {
                         value,
                         maxLines: 1,
                         softWrap: false,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 14,
                           color: textSecondary,
                         ),
@@ -1276,7 +1247,7 @@ class _SettingsRow extends StatelessWidget {
         if (!isLast)
           Divider(
             height: 1,
-            indent: 66,
+            indent: 58,
             endIndent: 0,
             color: dividerColor,
           ),

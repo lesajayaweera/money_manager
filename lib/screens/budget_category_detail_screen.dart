@@ -12,6 +12,7 @@ import '../providers/category_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
 import 'transaction_history_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class BudgetCategoryDetailScreen extends StatelessWidget {
   final BudgetModel budget;
@@ -32,7 +33,6 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
         Theme.of(context).textTheme.titleLarge?.color ?? Colors.white;
     final textSub =
         Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey;
-    final surfaceColor = Theme.of(context).colorScheme.surface;
     final dividerColor =
         Theme.of(context).dividerTheme.color ?? const Color(0xFFF0F0F0);
     final scaffoldColor = Theme.of(context).scaffoldBackgroundColor;
@@ -76,14 +76,15 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: textPrimary),
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded, color: textPrimary),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Budget Details',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: textPrimary,
           ),
         ),
@@ -119,7 +120,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
                       category.categoryName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 20,
                         fontWeight: FontWeight.w700,
                         color: textPrimary,
@@ -130,7 +131,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
                       monthYear,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         color: textSub,
                       ),
@@ -145,18 +146,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
           // ── Budget Progress Card ────────────────────────────────
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-              border: Border.all(color: dividerColor.withOpacity(0.5)),
-            ),
+            decoration: AppUi.cardDecoration(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -165,7 +155,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
                   children: [
                     Text(
                       'Budget Progress',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: textPrimary,
@@ -173,7 +163,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
                     ),
                     Text(
                       '${(pct * 100).toInt()}%',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: textPrimary,
@@ -248,18 +238,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
           // ── Recent Transactions Card ────────────────────────────
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-              border: Border.all(color: dividerColor.withOpacity(0.5)),
-            ),
+            decoration: AppUi.cardDecoration(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -268,7 +247,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
                   children: [
                     Text(
                       'Recent Transactions',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: textPrimary,
@@ -287,7 +266,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
                       },
                       child: Text(
                         'See All',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: AppColors.primary,
@@ -316,7 +295,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
                   Center(
                     child: Text(
                       'No recent transactions',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         color: textSub,
                       ),
@@ -332,18 +311,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
           // ── Budget Tips Card ────────────────────────────────────
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-              border: Border.all(color: dividerColor.withOpacity(0.5)),
-            ),
+            decoration: AppUi.cardDecoration(context),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -366,7 +334,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
                     children: [
                       Text(
                         'Budget Tips',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
                           color: textPrimary,
@@ -377,7 +345,7 @@ class BudgetCategoryDetailScreen extends StatelessWidget {
                         isOver
                             ? 'You have exceeded your ${category.categoryName} budget.'
                             : 'You are doing good! You have ${CurrencyFormatter.format(leftAmount, symbol: symbol)} left in your ${category.categoryName} budget.',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 12,
                           color: textSub,
                           height: 1.4,
@@ -422,7 +390,7 @@ class _AmountItem extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 12,
             fontWeight: FontWeight.w500,
             color: textSub,
@@ -436,7 +404,7 @@ class _AmountItem extends StatelessWidget {
             CurrencyFormatter.format(amount, symbol: symbol),
             maxLines: 1,
             softWrap: false,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 16,
               fontWeight: FontWeight.w700,
               color: amountColor,
@@ -502,7 +470,7 @@ class _TransactionItem extends StatelessWidget {
             children: [
               Text(
                 transaction.title,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                   color: textPrimary,
@@ -515,7 +483,7 @@ class _TransactionItem extends StatelessWidget {
                 '${_formatDate(transaction.date)} • ${transaction.walletName}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 12,
                   color: textSub,
                 ),
@@ -533,7 +501,7 @@ class _TransactionItem extends StatelessWidget {
               '${isExpense ? '-' : '+'}${CurrencyFormatter.format(transaction.amount, symbol: symbol)}',
               maxLines: 1,
               softWrap: false,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: isExpense ? AppColors.expense : AppColors.income,

@@ -7,7 +7,6 @@ import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
-import '../main_scaffold.dart';
 import '../models/budget_model.dart';
 import '../models/category_model.dart';
 import '../providers/budget_provider.dart';
@@ -15,6 +14,7 @@ import '../providers/category_provider.dart';
 import '../providers/salary_plan_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
+import '../widgets/ui_kit.dart';
 import 'budget_category_detail_screen.dart';
 import 'create_budget_screen.dart';
 import 'monthly_plan_screen.dart';
@@ -155,19 +155,20 @@ class _BudgetsScreenState extends State<BudgetsScreen>
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       elevation: 0,
       scrolledUnderElevation: 0,
-      leading: IconButton(
-        icon: Icon(
-          Icons.menu_rounded,
-          color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-          size: 26,
-        ),
-        onPressed: () => mainScaffoldKey.currentState?.openDrawer(),
-      ),
+      // Month arrows sit on the right, so keep the title left-aligned.
+      centerTitle: false,
+      leading: Navigator.of(context).canPop()
+          ? IconButton(
+              style: AppUi.roundIconStyle(context),
+              icon: const Icon(Icons.chevron_left_rounded),
+              onPressed: () => Navigator.of(context).pop(),
+            )
+          : null,
       title: Text(
         'Budgets',
-        style: GoogleFonts.poppins(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
+        style: GoogleFonts.inter(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
           color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
         ),
       ),
@@ -192,7 +193,7 @@ class _BudgetsScreenState extends State<BudgetsScreen>
                     },
               child: Text(
                 DateFormat('MMM yyyy').format(selectedMonth),
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                   color: isCurrentMonth
@@ -322,7 +323,7 @@ class _NoBudgetView extends StatelessWidget {
             const SizedBox(height: 20),
             Text(
               'No budget yet',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 color: textPrimary,
@@ -331,7 +332,7 @@ class _NoBudgetView extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               "Set a monthly spending limit. It repeats\nevery month and warns you before you overspend.",
-              style: GoogleFonts.poppins(fontSize: 14, color: textSub),
+              style: GoogleFonts.inter(fontSize: 14, color: textSub),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 32),
@@ -341,7 +342,7 @@ class _NoBudgetView extends StatelessWidget {
                   const Icon(Icons.add_rounded, color: Colors.white, size: 20),
               label: Text(
                 'Create Budget',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontWeight: FontWeight.w600,
                   fontSize: 15,
                   color: Colors.white,
@@ -366,7 +367,7 @@ class _NoBudgetView extends StatelessWidget {
                     color: AppColors.primary, size: 16),
                 label: Text(
                   hasPlan ? 'View salary plan' : 'Or plan it from my salary',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     color: AppColors.primary,
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
@@ -495,18 +496,7 @@ class _HasBudgetView extends StatelessWidget {
         // ── Budget Summary Card ──────────────────────────────────────────
         Container(
           padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: surfaceColor,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-            border: Border.all(color: dividerColor.withOpacity(0.5)),
-          ),
+          decoration: AppUi.cardDecoration(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -515,7 +505,7 @@ class _HasBudgetView extends StatelessWidget {
                   Expanded(
                     child: Text(
                       'Budget Summary',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         color: textPrimary,
@@ -524,7 +514,7 @@ class _HasBudgetView extends StatelessWidget {
                   ),
                   Text(
                     monthYear,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 12,
                       color: textSub,
                     ),
@@ -563,7 +553,7 @@ class _HasBudgetView extends StatelessWidget {
                             children: [
                               Text(
                                 '${(overallPct * 100).toInt()}%',
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                   fontSize: 26,
                                   fontWeight: FontWeight.w700,
                                   color: isOverBudget
@@ -574,7 +564,7 @@ class _HasBudgetView extends StatelessWidget {
                               ),
                               Text(
                                 'used',
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
                                   color: textSub,
@@ -648,7 +638,7 @@ class _HasBudgetView extends StatelessWidget {
                       Expanded(
                         child: Text(
                           "You've spent ${CurrencyFormatter.format(overBudgetAmount, symbol: symbol)} more than your budget.",
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 12,
                             color: AppColors.expense,
                             fontWeight: FontWeight.w500,
@@ -668,24 +658,13 @@ class _HasBudgetView extends StatelessWidget {
         if (limitedCats.isNotEmpty) ...[
           Container(
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-              border: Border.all(color: dividerColor.withOpacity(0.5)),
-            ),
+            decoration: AppUi.cardDecoration(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Budget by Category',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: textPrimary,
@@ -733,15 +712,7 @@ class _HasBudgetView extends StatelessWidget {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(icon, color: Colors.white, size: 22),
-                          ),
+                          IconTile(icon: icon, color: color, size: 44),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(
@@ -754,7 +725,7 @@ class _HasBudgetView extends StatelessWidget {
                                     Expanded(
                                       child: Text(
                                         cat.categoryName,
-                                        style: GoogleFonts.poppins(
+                                        style: GoogleFonts.inter(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w600,
                                           color: textPrimary,
@@ -777,7 +748,7 @@ class _HasBudgetView extends StatelessWidget {
                                             ),
                                             child: Text(
                                               'Over',
-                                              style: GoogleFonts.poppins(
+                                              style: GoogleFonts.inter(
                                                 fontSize: 9,
                                                 fontWeight: FontWeight.w700,
                                                 color: AppColors.expense,
@@ -787,7 +758,7 @@ class _HasBudgetView extends StatelessWidget {
                                         else
                                           Text(
                                             '${(pct * 100).toInt()}%',
-                                            style: GoogleFonts.poppins(
+                                            style: GoogleFonts.inter(
                                               fontSize: 13,
                                               fontWeight: FontWeight.w700,
                                               color: textPrimary,
@@ -813,7 +784,7 @@ class _HasBudgetView extends StatelessWidget {
                                           '${CurrencyFormatter.format(catSpent, symbol: symbol)} spent',
                                           maxLines: 1,
                                           softWrap: false,
-                                          style: GoogleFonts.poppins(
+                                          style: GoogleFonts.inter(
                                             fontSize: 11,
                                             color: catOver
                                                 ? AppColors.expense
@@ -836,7 +807,7 @@ class _HasBudgetView extends StatelessWidget {
                                               : '${CurrencyFormatter.format(catRemaining, symbol: symbol)} left',
                                           maxLines: 1,
                                           softWrap: false,
-                                          style: GoogleFonts.poppins(
+                                          style: GoogleFonts.inter(
                                             fontSize: 11,
                                             color: catOver
                                                 ? AppColors.expense
@@ -897,18 +868,7 @@ class _HasBudgetView extends StatelessWidget {
         // ── Insights card ───────────────────────────────────────────────
         Container(
           padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: surfaceColor,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-            border: Border.all(color: dividerColor.withOpacity(0.5)),
-          ),
+          decoration: AppUi.cardDecoration(context),
           child: Row(
             children: [
               Container(
@@ -930,7 +890,7 @@ class _HasBudgetView extends StatelessWidget {
                   children: [
                     Text(
                       'View Budget Insights',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: textPrimary,
@@ -939,7 +899,7 @@ class _HasBudgetView extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       'See analysis and recommendations',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 12,
                         color: textSub,
                       ),
@@ -989,7 +949,7 @@ class _InfoBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 text,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                   color: color,
@@ -1042,7 +1002,7 @@ class _PlanLinkBanner extends StatelessWidget {
             Expanded(
               child: Text(
                 'Limits set from your salary plan · View plan',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
                   color: AppColors.primary,
@@ -1080,7 +1040,7 @@ class _SummaryRow extends StatelessWidget {
       children: [
         Text(
           label,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 12,
             fontWeight: FontWeight.w500,
             color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey,
@@ -1089,7 +1049,7 @@ class _SummaryRow extends StatelessWidget {
         const SizedBox(height: 2),
         Text(
           amount,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 15,
             fontWeight: FontWeight.w700,
             color: amountColor,

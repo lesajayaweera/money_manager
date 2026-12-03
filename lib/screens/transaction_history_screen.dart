@@ -11,9 +11,11 @@ import '../providers/transaction_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../models/wallet_model.dart';
-import '../main_scaffold.dart';
+import '../widgets/ui_kit.dart';
 import 'transaction_detail_screen.dart';
 
+/// Timeline: one month at a time, with its net balance, income and expenses,
+/// then every transaction grouped by day with that day's total.
 class TransactionHistoryScreen extends StatefulWidget {
   const TransactionHistoryScreen({super.key});
 
@@ -29,6 +31,7 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
 
   final _searchController = TextEditingController();
   bool _showSearch = false;
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
 
   @override
   void dispose() {
@@ -36,137 +39,152 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
     super.dispose();
   }
 
+  bool _inMonth(DateTime d) =>
+      d.year == _month.year && d.month == _month.month;
+
+  void _shiftMonth(int delta) =>
+      setState(() => _month = DateTime(_month.year, _month.month + delta));
+
+  /// Transfers become an "out" and an "in" row so both wallets show them.
+  List<TransactionModel> _transferRows(WalletProvider walletProvider) {
+    return walletProvider.allTransfers.expand((t) {
+      final fromW = walletProvider.findById(t.fromWalletId);
+      final toW = walletProvider.findById(t.toWalletId);
+      final transferNote = TransactionModel.displayNote(t.note);
+      return [
+        TransactionModel(
+          id: -(t.id ?? 999999) * 2,
+          title: '${transferNote ?? 'Transfer to ${toW?.name ?? '?'}'} (Out)',
+          amount: t.amount,
+          type: TransactionType.expense,
+          category: 'Transfer',
+          date: t.date,
+          walletName: fromW?.name ?? 'Unknown',
+          smsBody: t.smsBody,
+        ),
+        TransactionModel(
+          id: -(t.id ?? 999999) * 2 - 1,
+          title:
+              '${transferNote ?? 'Transfer from ${fromW?.name ?? '?'}'} (In)',
+          amount: t.amount,
+          type: TransactionType.income,
+          category: 'Transfer',
+          date: t.date,
+          walletName: toW?.name ?? 'Unknown',
+          smsBody: t.smsBody,
+        ),
+      ];
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: _buildAppBar(),
-      body: Column(
+      body: SafeArea(
+        child: Consumer2<TransactionProvider, WalletProvider>(
+          builder: (context, provider, walletProvider, _) {
+            final filter = provider.activeFilter;
+            final query = provider.searchQuery.toLowerCase();
+
+            // Month totals ignore filters/search and transfers.
+            final monthTxs = provider.allTransactions
+                .where((t) => _inMonth(t.date))
+                .toList();
+            final income = monthTxs
+                .where((t) => t.isIncome)
+                .fold<double>(0, (s, t) => s + t.amount);
+            final expenses = monthTxs
+                .where((t) => t.isExpense)
+                .fold<double>(0, (s, t) => s + t.amount);
+
+            bool matches(TransactionModel t) {
+              if (!_inMonth(t.date)) return false;
+              if (filter == TransactionFilter.income && !t.isIncome) {
+                return false;
+              }
+              if (filter == TransactionFilter.expense && !t.isExpense) {
+                return false;
+              }
+              if (query.isNotEmpty &&
+                  !t.title.toLowerCase().contains(query) &&
+                  !(t.note?.toLowerCase().contains(query) ?? false)) {
+                return false;
+              }
+              return true;
+            }
+
+            final showTransfers = filter != TransactionFilter.income &&
+                filter != TransactionFilter.expense;
+            final rows = [
+              ...provider.allTransactions.where(matches),
+              if (showTransfers) ..._transferRows(walletProvider).where(matches),
+            ]..sort((a, b) => b.date.compareTo(a.date));
+
+            return _GroupedList(
+              transactions: rows,
+              header: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _topBar(context),
+                  if (_showSearch) _searchField(context),
+                  _MonthNav(
+                    month: _month,
+                    onPrev: () => _shiftMonth(-1),
+                    onNext: () => _shiftMonth(1),
+                  ),
+                  _MonthSummary(income: income, expenses: expenses),
+                  const _FilterChipsRow(),
+                ],
+              ),
+              empty: _EmptyState(hasSearch: query.isNotEmpty),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _topBar(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+      child: Row(
         children: [
-          // Search bar (visible only when tapped)
-          if (_showSearch)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: TextField(
-                controller: _searchController,
-                autofocus: true,
-                onChanged: (q) =>
-                    context.read<TransactionProvider>().setSearchQuery(q),
-                style: GoogleFonts.poppins(fontSize: 14),
-                decoration: InputDecoration(
-                  hintText: 'Search transactions...',
-                  hintStyle: GoogleFonts.poppins(
-                      color: Theme.of(context).textTheme.bodySmall?.color ??
-                          Colors.white,
-                      fontSize: 14),
-                  prefixIcon: Icon(Icons.search_rounded,
-                      color: Theme.of(context).textTheme.bodyMedium?.color ??
-                          Colors.white,
-                      size: 20),
-                  suffixIcon: IconButton(
-                    icon: Icon(Icons.clear_rounded,
-                        size: 18,
-                        color: Theme.of(context).textTheme.bodyMedium?.color ??
-                            Colors.white),
-                    onPressed: () {
-                      _searchController.clear();
-                      context.read<TransactionProvider>().setSearchQuery('');
-                    },
-                  ),
-                  filled: true,
-                  fillColor: Theme.of(context).colorScheme.surface,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide.none,
-                  ),
-                ),
+          Expanded(
+            child: Text(
+              'Timeline',
+              style: GoogleFonts.inter(
+                fontSize: 28,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.5,
+                color: AppUi.textPrimary(context),
               ),
             ),
-
-          // Filter chips
-          const _FilterChipsRow(),
-
-          // Transaction list
-          Expanded(
-            child: Consumer2<TransactionProvider, WalletProvider>(
-              builder: (context, provider, walletProvider, _) {
-                final txs = provider.filteredTransactions;
-
-                // Map transfers to dummy transactions (Out and In)
-                final allTransfers = walletProvider.allTransfers;
-                final mappedTransfers = allTransfers.expand((t) {
-                  final fromW = walletProvider.findById(t.fromWalletId);
-                  final toW = walletProvider.findById(t.toWalletId);
-
-                  final transferNote = TransactionModel.displayNote(t.note);
-                  final baseTitleOut =
-                      transferNote ?? 'Transfer to ${toW?.name ?? '?'}';
-
-                  final baseTitleIn =
-                      transferNote ?? 'Transfer from ${fromW?.name ?? '?'}';
-
-                  final outTx = TransactionModel(
-                    id: -(t.id ?? 999999) * 2,
-                    title: '$baseTitleOut (Out)',
-                    amount: t.amount,
-                    type: TransactionType.expense,
-                    category: 'Transfer',
-                    date: t.date,
-                    note: null, // Note is integrated into title
-                    walletName: fromW?.name ?? 'Unknown',
-                    smsBody: t.smsBody,
-                  );
-
-                  final inTx = TransactionModel(
-                    id: -(t.id ?? 999999) * 2 - 1,
-                    title: '$baseTitleIn (In)',
-                    amount: t.amount,
-                    type: TransactionType.income,
-                    category: 'Transfer',
-                    date: t.date,
-                    note: null,
-                    walletName: toW?.name ?? 'Unknown',
-                    smsBody: t.smsBody,
-                  );
-
-                  return [outTx, inTx];
-                }).where((tx) {
-                  // Apply active filters
-                  final f = provider.activeFilter;
-                  if (f == TransactionFilter.income)
-                    return false; // Hide transfers when filtering income
-                  if (f == TransactionFilter.expense)
-                    return false; // Hide transfers when filtering expense
-                  final now = DateTime.now();
-                  if (f == TransactionFilter.today) {
-                    if (tx.date.year != now.year ||
-                        tx.date.month != now.month ||
-                        tx.date.day != now.day) return false;
+          ),
+          Material(
+            color: AppUi.card(context),
+            shape: CircleBorder(side: BorderSide(color: AppUi.border(context))),
+            child: InkWell(
+              customBorder: const CircleBorder(),
+              onTap: () {
+                setState(() {
+                  _showSearch = !_showSearch;
+                  if (!_showSearch) {
+                    _searchController.clear();
+                    context.read<TransactionProvider>().setSearchQuery('');
                   }
-                  if (f == TransactionFilter.thisMonth) {
-                    if (tx.date.year != now.year || tx.date.month != now.month)
-                      return false;
-                  }
-                  if (provider.searchQuery.isNotEmpty) {
-                    final q = provider.searchQuery.toLowerCase();
-                    if (!tx.title.toLowerCase().contains(q) &&
-                        !(tx.note?.toLowerCase().contains(q) ?? false))
-                      return false;
-                  }
-                  return true;
-                }).toList();
-
-                final transactions = [...txs, ...mappedTransfers];
-                transactions.sort((a, b) => b.date.compareTo(a.date));
-
-                if (transactions.isEmpty) {
-                  return _EmptyState(
-                      hasSearch: _searchController.text.isNotEmpty);
-                }
-                return _GroupedList(transactions: transactions);
+                });
               },
+              child: SizedBox(
+                width: 46,
+                height: 46,
+                child: Icon(
+                  _showSearch ? Icons.close_rounded : Icons.search_rounded,
+                  size: 21,
+                  color: AppUi.textPrimary(context),
+                ),
+              ),
             ),
           ),
         ],
@@ -174,46 +192,156 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
     );
   }
 
-  AppBar _buildAppBar() {
-    return AppBar(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      leading: IconButton(
-        icon: Icon(
-          Icons.menu_rounded,
-          color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-          size: 26,
-        ),
-        onPressed: () => mainScaffoldKey.currentState?.openDrawer(),
-      ),
-      title: Text(
-        'Transactions',
-        style: GoogleFonts.poppins(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-        ),
-      ),
-      actions: [
-        IconButton(
-          icon: Icon(
-            _showSearch ? Icons.search_off_rounded : Icons.filter_list_rounded,
-            color:
-                Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+  Widget _searchField(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      child: TextField(
+        controller: _searchController,
+        autofocus: true,
+        onChanged: (q) => context.read<TransactionProvider>().setSearchQuery(q),
+        style: GoogleFonts.inter(fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Search transactions...',
+          prefixIcon: Icon(Icons.search_rounded,
+              color: AppUi.textSecondary(context), size: 20),
+          filled: true,
+          fillColor: AppUi.card(context),
+          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: BorderSide.none,
           ),
-          onPressed: () {
-            setState(() {
-              _showSearch = !_showSearch;
-              if (!_showSearch) {
-                _searchController.clear();
-                context.read<TransactionProvider>().setSearchQuery('');
-              }
-            });
-          },
         ),
-        const SizedBox(width: 4),
-      ],
+      ),
+    );
+  }
+}
+
+// ─── Month navigation + summary ───────────────────────────────────────────────
+
+class _MonthNav extends StatelessWidget {
+  final DateTime month;
+  final VoidCallback onPrev;
+  final VoidCallback onNext;
+  const _MonthNav(
+      {required this.month, required this.onPrev, required this.onNext});
+
+  @override
+  Widget build(BuildContext context) {
+    final last = DateTime(month.year, month.month + 1, 0);
+    final range =
+        '${DateFormat('d MMM').format(month)} – ${DateFormat('d MMM').format(last)}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: onPrev,
+            icon: Icon(Icons.chevron_left_rounded,
+                color: AppUi.textPrimary(context)),
+          ),
+          Expanded(
+            child: Column(
+              children: [
+                Text(
+                  DateFormat('MMMM yyyy').format(month),
+                  style: GoogleFonts.inter(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppUi.textPrimary(context),
+                  ),
+                ),
+                Text(
+                  range,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: AppUi.textSecondary(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: onNext,
+            icon: Icon(Icons.chevron_right_rounded,
+                color: AppUi.textPrimary(context)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthSummary extends StatelessWidget {
+  final double income;
+  final double expenses;
+  const _MonthSummary({required this.income, required this.expenses});
+
+  @override
+  Widget build(BuildContext context) {
+    final symbol = context.watch<SettingsProvider>().currencySymbol;
+    final net = income - expenses;
+
+    Widget tile(String label, double v, Color color) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: AppUi.cardDecoration(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: GoogleFonts.inter(
+                        fontSize: 13, color: AppUi.textSecondary(context))),
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    CurrencyFormatter.format(v, symbol: symbol),
+                    style: GoogleFonts.inter(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Net balance',
+              style: GoogleFonts.inter(
+                  fontSize: 14, color: AppUi.textSecondary(context))),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              CurrencyFormatter.format(net, symbol: symbol),
+              style: GoogleFonts.inter(
+                fontSize: 34,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1,
+                color: AppUi.textPrimary(context),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              tile('Income', income, AppColors.income),
+              const SizedBox(width: 12),
+              tile('Expenses', expenses, AppColors.expense),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }
@@ -225,61 +353,28 @@ class _FilterChipsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<TransactionProvider>(
-      builder: (context, provider, _) {
-        final activeFilter = provider.activeFilter;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _Chip(
-                  label: 'All',
-                  isActive: activeFilter == TransactionFilter.all,
-                  activeColor: AppColors.primary,
-                  textColor: AppColors.primary,
-                  onTap: () => provider.setFilter(TransactionFilter.all),
-                ),
-                const SizedBox(width: 8),
-                _Chip(
-                  label: 'Income',
-                  isActive: activeFilter == TransactionFilter.income,
-                  activeColor: AppColors.income,
-                  textColor: AppColors.income,
-                  onTap: () => provider.setFilter(TransactionFilter.income),
-                ),
-                const SizedBox(width: 8),
-                _Chip(
-                  label: 'Expense',
-                  isActive: activeFilter == TransactionFilter.expense,
-                  activeColor: AppColors.expense,
-                  textColor: AppColors.expense,
-                  onTap: () => provider.setFilter(TransactionFilter.expense),
-                ),
-                const SizedBox(width: 8),
-                _Chip(
-                  label: 'Today',
-                  isActive: activeFilter == TransactionFilter.today,
-                  activeColor: AppColors.primary,
-                  textColor: Theme.of(context).textTheme.bodyMedium?.color ??
-                      Colors.white,
-                  onTap: () => provider.setFilter(TransactionFilter.today),
-                ),
-                const SizedBox(width: 8),
-                _Chip(
-                  label: 'This Month',
-                  isActive: activeFilter == TransactionFilter.thisMonth,
-                  activeColor: AppColors.primary,
-                  textColor: Theme.of(context).textTheme.bodyMedium?.color ??
-                      Colors.white,
-                  onTap: () => provider.setFilter(TransactionFilter.thisMonth),
-                ),
-              ],
-            ),
+    final provider = context.watch<TransactionProvider>();
+    final active = provider.activeFilter;
+    Widget chip(String label, TransactionFilter f) => Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: _Chip(
+            label: label,
+            isActive: active == f ||
+                (f == TransactionFilter.all &&
+                    (active == TransactionFilter.today ||
+                        active == TransactionFilter.thisMonth)),
+            onTap: () => provider.setFilter(f),
           ),
         );
-      },
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+      child: Row(
+        children: [
+          chip('All', TransactionFilter.all),
+          chip('Income', TransactionFilter.income),
+          chip('Expenses', TransactionFilter.expense),
+        ],
+      ),
     );
   }
 }
@@ -287,15 +382,11 @@ class _FilterChipsRow extends StatelessWidget {
 class _Chip extends StatelessWidget {
   final String label;
   final bool isActive;
-  final Color activeColor;
-  final Color textColor;
   final VoidCallback onTap;
 
   const _Chip({
     required this.label,
     required this.isActive,
-    required this.activeColor,
-    required this.textColor,
     required this.onTap,
   });
 
@@ -305,36 +396,22 @@ class _Chip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: isActive
-              ? activeColor
-              : Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.darkSurface2
-                  : Colors.white,
+          color: isActive ? AppUi.textPrimary(context) : AppUi.card(context),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isActive
-                ? activeColor
-                : Theme.of(context).dividerTheme.color ??
-                    Theme.of(context).dividerColor,
+            color: isActive ? AppUi.textPrimary(context) : AppUi.border(context),
           ),
-          boxShadow: isActive
-              ? [
-                  BoxShadow(
-                    color: activeColor.withValues(alpha: 0.25),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  )
-                ]
-              : [],
         ),
         child: Text(
           label,
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 13,
-            fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
-            color: isActive ? Colors.white : textColor,
+            fontWeight: FontWeight.w600,
+            color: isActive
+                ? Theme.of(context).scaffoldBackgroundColor
+                : AppUi.textSecondary(context),
           ),
         ),
       ),
@@ -346,48 +423,79 @@ class _Chip extends StatelessWidget {
 
 class _GroupedList extends StatelessWidget {
   final List<TransactionModel> transactions;
-  const _GroupedList({required this.transactions});
+  final Widget header;
+  final Widget empty;
+  const _GroupedList({
+    required this.transactions,
+    required this.header,
+    required this.empty,
+  });
 
   @override
   Widget build(BuildContext context) {
-    // Group transactions by date
-    final groups = <String, List<TransactionModel>>{};
+    // Group transactions by calendar day (already sorted newest first).
+    final groups = <DateTime, List<TransactionModel>>{};
+    for (final tx in transactions) {
+      final day = DateTime(tx.date.year, tx.date.month, tx.date.day);
+      groups.putIfAbsent(day, () => []).add(tx);
+    }
+    final days = groups.keys.toList();
+    final symbol = context.watch<SettingsProvider>().currencySymbol;
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final yesterday = today.subtract(const Duration(days: 1));
 
-    for (final tx in transactions) {
-      final txDate = DateTime(tx.date.year, tx.date.month, tx.date.day);
-      String key;
-      if (txDate == today) {
-        key = 'Today';
-      } else if (txDate == yesterday) {
-        key = 'Yesterday';
-      } else {
-        key = DateFormat('MMM dd, yyyy').format(tx.date);
-      }
-      groups.putIfAbsent(key, () => []).add(tx);
+    String dayLabel(DateTime d) {
+      if (d == today) return 'Today';
+      if (d == today.subtract(const Duration(days: 1))) return 'Yesterday';
+      return DateFormat('EEEE, d MMMM').format(d);
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-      itemCount: groups.length,
-      itemBuilder: (ctx, groupIndex) {
-        final dateLabel = groups.keys.elementAt(groupIndex);
-        final txs = groups[dateLabel]!;
+      padding: const EdgeInsets.only(bottom: 24),
+      itemCount: days.isEmpty ? 2 : days.length + 1,
+      itemBuilder: (ctx, index) {
+        if (index == 0) return header;
+        if (days.isEmpty) {
+          return Padding(
+            padding: const EdgeInsets.only(top: 48),
+            child: empty,
+          );
+        }
+        final day = days[index - 1];
+        final txs = groups[day]!;
+        // Day total: money in minus money out, transfers excluded.
+        final dayNet = txs
+            .where((t) => t.category != 'Transfer')
+            .fold<double>(0, (s, t) => s + t.signedAmount);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 4, bottom: 12),
-              child: Text(
-                dateLabel,
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: Theme.of(context).textTheme.bodyMedium?.color ??
-                      Colors.white,
-                ),
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              color: AppUi.card(context),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      dayLabel(day),
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppUi.textPrimary(context),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    CurrencyFormatter.formatWithSign(dayNet, symbol: symbol),
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppUi.textSecondary(context),
+                    ),
+                  ),
+                ],
               ),
             ),
             ...txs.asMap().entries.map((entry) {
@@ -411,7 +519,6 @@ class _GroupedList extends StatelessWidget {
                 onDelete: () => _deleteTx(ctx, tx),
               );
             }),
-            const SizedBox(height: 8),
           ],
         );
       },
@@ -424,10 +531,10 @@ class _GroupedList extends StatelessWidget {
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: Text('Delete Transaction',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
         content: Text(
           'Delete "${tx.title}"?',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
               color: Theme.of(context).textTheme.bodyMedium?.color ??
                   Colors.white),
         ),
@@ -435,14 +542,14 @@ class _GroupedList extends StatelessWidget {
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('Cancel',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     color: Theme.of(context).textTheme.bodyMedium?.color ??
                         Colors.white)),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
             child: Text('Delete',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     color: AppColors.expense, fontWeight: FontWeight.w600)),
           ),
         ],
@@ -511,24 +618,15 @@ class _TxTile extends StatelessWidget {
       onTap: isTransfer ? null : onEdit,
       borderRadius: BorderRadius.circular(12),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         decoration: BoxDecoration(
           border: isLast
               ? null
-              : const Border(bottom: BorderSide(color: Color(0xFFF5F5F5))),
+              : Border(bottom: BorderSide(color: AppUi.border(context))),
         ),
         child: Row(
           children: [
-            // Category icon circle
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: bgColor,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(iconData, color: Colors.white, size: 20),
-            ),
+            IconTile(icon: iconData, color: bgColor, size: 44),
             const SizedBox(width: 14),
             // Title + date
             Expanded(
@@ -539,7 +637,7 @@ class _TxTile extends StatelessWidget {
                     transaction.displayTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: Theme.of(context).textTheme.titleLarge?.color ??
@@ -548,10 +646,10 @@ class _TxTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    CurrencyFormatter.shortDate(transaction.date),
+                    transaction.walletName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 12,
                       color: Theme.of(context).textTheme.bodyMedium?.color ??
                           Colors.white,
@@ -575,7 +673,7 @@ class _TxTile extends StatelessWidget {
                           symbol: settings.currencySymbol),
                       maxLines: 1,
                       softWrap: false,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                         color: isIncome ? AppColors.income : AppColors.expense,
@@ -584,10 +682,10 @@ class _TxTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    transaction.walletName,
+                    DateFormat('h:mm a').format(transaction.date),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 11,
                       color: Theme.of(context).textTheme.bodySmall?.color ??
                           Colors.white,
@@ -623,7 +721,7 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             hasSearch ? 'No results found' : 'No transactions yet',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 17,
               fontWeight: FontWeight.w600,
               color:
@@ -634,8 +732,8 @@ class _EmptyState extends StatelessWidget {
           Text(
             hasSearch
                 ? 'Try a different search term'
-                : 'Add your first transaction\nfrom the Dashboard',
-            style: GoogleFonts.poppins(
+                : 'Nothing this month yet.\nTap + to add a transaction.',
+            style: GoogleFonts.inter(
                 fontSize: 13,
                 color: Theme.of(context).textTheme.bodySmall?.color ??
                     Colors.white),

@@ -12,13 +12,22 @@ class DashboardSummary {
   final double remainingBudget;
   final double todaySpending;
 
+  /// This month's budget limit (0 when there is no budget) and what has
+  /// been spent against it, for the Home budget card.
+  final double budgetLimit;
+  final double budgetSpent;
+
   const DashboardSummary({
     required this.totalBalance,
     required this.monthlyIncome,
     required this.monthlyExpenses,
     required this.remainingBudget,
     required this.todaySpending,
+    this.budgetLimit = 0,
+    this.budgetSpent = 0,
   });
+
+  bool get hasBudget => budgetLimit > 0;
 
   static const DashboardSummary zero = DashboardSummary(
     totalBalance: 0,
@@ -136,6 +145,8 @@ class TransactionProvider extends ChangeNotifier {
       monthlyExpenses: results[2],
       remainingBudget: remaining,
       todaySpending: results[3],
+      budgetLimit: budgetLimit,
+      budgetSpent: spentAmount,
     );
     notifyListeners();
   }

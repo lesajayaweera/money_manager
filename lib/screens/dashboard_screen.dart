@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
-import '../core/utils/responsive.dart';
 import '../main_scaffold.dart';
 import '../models/category_model.dart';
 import '../models/sms_draft_model.dart';
@@ -18,12 +17,15 @@ import '../providers/sms_draft_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../widgets/sms_message_card.dart';
+import '../widgets/ui_kit.dart';
+import 'budgets_screen.dart';
 import 'create_budget_screen.dart';
-import 'goals_screen.dart';
-import 'lends_borrowed_screen.dart';
-import 'quick_add_transaction_sheet.dart';
 import 'sms_review_inbox_screen.dart';
+import 'wallet_detail_screen.dart';
+import 'wallets_screen.dart';
 
+/// Home: one calm column of sections — greeting, today's spending, accounts,
+/// this month, budget and recent transactions.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
@@ -42,7 +44,7 @@ class _DashboardScreenState extends State<DashboardScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<TransactionProvider>().loadAll();
       // Non-blocking: drain any SMS captured since the last session so the
-      // dashboard badge shows up-to-date pending drafts immediately.
+      // dashboard shows up-to-date pending drafts immediately.
       final sms = context.read<SmsDraftProvider>();
       if (sms.enabled) sms.refresh();
     });
@@ -53,226 +55,328 @@ class _DashboardScreenState extends State<DashboardScreen>
     super.build(context);
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: _buildAppBar(),
-      body: Consumer<TransactionProvider>(
-        builder: (context, provider, _) {
-          if (provider.isLoading && provider.allTransactions.isEmpty) {
-            return Center(
-              child: CircularProgressIndicator(color: AppColors.primary),
-            );
-          }
-          return RefreshIndicator(
-            color: AppColors.primary,
-            onRefresh: () => provider.loadAll(),
-            child: SingleChildScrollView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      body: SafeArea(
+        child: Consumer<TransactionProvider>(
+          builder: (context, provider, _) {
+            if (provider.isLoading && provider.allTransactions.isEmpty) {
+              return Center(
+                child: CircularProgressIndicator(color: AppColors.primary),
+              );
+            }
+            final summary = provider.summary;
+            return RefreshIndicator(
+              color: AppColors.primary,
+              onRefresh: () async {
+                await provider.loadAll();
+                if (context.mounted) {
+                  await context.read<WalletProvider>().loadWallets();
+                }
+              },
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                 children: [
-                  _BalanceCard(summary: provider.summary),
-                  // Pending SMS drafts — shown right after balance card when drafts exist.
+                  const _HomeHeader(),
+                  const SizedBox(height: 16),
+                  _TodayCard(summary: summary),
+                  // Pending SMS drafts — only when there are some.
                   const _SmsDraftsBannerCard(),
-                  const SizedBox(height: 20),
-                  _StatsGrid(summary: provider.summary),
-                  const SizedBox(height: 24),
+                  const _AccountsSection(),
+                  SectionHeader('This month'),
+                  _MonthTiles(summary: summary),
+                  const SectionHeader('Budget'),
+                  _BudgetCard(summary: summary),
                   _RecentTransactionsSection(
                     transactions: provider.recentTransactions,
                   ),
                 ],
               ),
-            ),
-          );
-        },
-      ),
-      floatingActionButton: FloatingActionButton(
-        heroTag: null,
-        onPressed: () => _showAddSheet(context),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        elevation: 4,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        child: const Icon(Icons.add_rounded, size: 30),
+            );
+          },
+        ),
       ),
     );
   }
+}
 
-  void _showAddSheet(BuildContext context) {
-    final txProvider = context.read<TransactionProvider>();
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => _AddTransactionSheet(
-        onAdd: (type) async {
-          if (!mounted) return;
-          await showQuickAddSheet(context, type);
-          if (mounted) txProvider.loadAll();
-        },
-      ),
-    );
+// ─── Header ───────────────────────────────────────────────────────────────────
+
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader();
+
+  String _greeting() {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Good morning';
+    if (h < 17) return 'Good afternoon';
+    return 'Good evening';
   }
 
-  AppBar _buildAppBar() {
-    return AppBar(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      leading: IconButton(
-        icon: Icon(
-          Icons.menu_rounded,
-          color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-          size: 26,
-        ),
-        onPressed: () => mainScaffoldKey.currentState?.openDrawer(),
-      ),
-      title: Text(
-        'Dashboard',
-        style: GoogleFonts.poppins(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
-          color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-        ),
-      ),
-      actions: [
-        IconButton(
-          icon: Stack(
+  @override
+  Widget build(BuildContext context) {
+    final settings = context.watch<SettingsProvider>();
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.widgets_outlined,
-                  color: Theme.of(context).textTheme.titleLarge?.color ??
-                      Colors.white,
-                  size: 26),
-              Positioned(
-                right: 0,
-                top: 0,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  decoration: const BoxDecoration(
-                    color: AppColors.expense,
-                    shape: BoxShape.circle,
-                  ),
+              Text(
+                DateFormat('EEEE, d MMMM').format(DateTime.now()),
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  color: AppUi.textSecondary(context),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                _greeting(),
+                style: GoogleFonts.inter(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.5,
+                  color: AppUi.textPrimary(context),
                 ),
               ),
             ],
           ),
-          onPressed: () => _showQuickNav(context),
         ),
-        const SizedBox(width: 4),
+        // Hide / show amounts.
+        _RoundIconButton(
+          icon: settings.balanceVisible
+              ? Icons.visibility_outlined
+              : Icons.visibility_off_outlined,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            context.read<SettingsProvider>().toggleBalanceVisibility();
+          },
+        ),
       ],
     );
   }
+}
 
-  void _showQuickNav(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Container(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+class _RoundIconButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _RoundIconButton({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppUi.card(context),
+      shape: CircleBorder(side: BorderSide(color: AppUi.border(context))),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: 46,
+          height: 46,
+          child: Icon(icon, size: 21, color: AppUi.textPrimary(context)),
         ),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      ),
+    );
+  }
+}
+
+/// Formats an amount, or dots when the user has hidden amounts.
+String _money(BuildContext context, double v, {bool sign = false}) {
+  final s = context.watch<SettingsProvider>();
+  if (!s.balanceVisible) return '${s.currencySymbol} ••••';
+  return sign
+      ? CurrencyFormatter.formatWithSign(v, symbol: s.currencySymbol)
+      : CurrencyFormatter.format(v, symbol: s.currencySymbol);
+}
+
+// ─── Today card ───────────────────────────────────────────────────────────────
+
+class _TodayCard extends StatelessWidget {
+  final DashboardSummary summary;
+  const _TodayCard({required this.summary});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+      decoration: BoxDecoration(
+        gradient: AppColors.primaryGradient,
+        borderRadius: BorderRadius.circular(AppColors.cardRadius + 4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Spent today',
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              color: Colors.white.withValues(alpha: 0.6),
+            ),
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _money(context, summary.todaySpending),
+              style: GoogleFonts.inter(
+                fontSize: 38,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1,
+                color: Colors.white,
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+          const SizedBox(height: 14),
+          Row(
             children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).dividerColor,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 20),
+              Icon(Icons.account_balance_wallet_outlined,
+                  size: 18, color: Colors.white.withValues(alpha: 0.7)),
+              const SizedBox(width: 8),
               Text(
-                'Quick Navigation',
-                style: GoogleFonts.poppins(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).textTheme.titleLarge?.color ??
-                      Colors.white,
+                'Total balance',
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  color: Colors.white.withValues(alpha: 0.7),
                 ),
               ),
-              const SizedBox(height: 20),
+              const Spacer(),
+              Text(
+                _money(context, summary.totalBalance),
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Accounts carousel ────────────────────────────────────────────────────────
+
+class _AccountsSection extends StatelessWidget {
+  const _AccountsSection();
+
+  @override
+  Widget build(BuildContext context) {
+    final wallets = context
+        .watch<WalletProvider>()
+        .wallets
+        .where((w) => w.includeInTotal)
+        .toList();
+    if (wallets.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SectionHeader(
+          'Accounts',
+          trailing: _SeeAll(
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const WalletsScreen()),
+            ),
+          ),
+        ),
+        SizedBox(
+          // Tall enough for the name row and balance at larger font sizes.
+          height: 150 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.4),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: wallets.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, i) => _AccountCard(
+              wallet: wallets[i],
+              // Show most of one card and a hint of the next.
+              width: wallets.length == 1
+                  ? MediaQuery.of(context).size.width - 40
+                  : MediaQuery.of(context).size.width * 0.72,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AccountCard extends StatelessWidget {
+  final WalletModel wallet;
+  final double width;
+  const _AccountCard({required this.wallet, required this.width});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppUi.card(context),
+      borderRadius: BorderRadius.circular(AppColors.cardRadius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(
+              builder: (_) => WalletDetailScreen(wallet: wallet)),
+        ),
+        child: Container(
+          width: width,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppColors.cardRadius),
+            border: Border.all(color: AppUi.border(context)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
               Row(
                 children: [
+                  IconTile(icon: wallet.icon, color: wallet.color, size: 40),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: _QuickNavTile(
-                      icon: Icons.flag_rounded,
-                      label: 'Goals',
-                      color: AppColors.primary,
-                      lightColor:
-                          Theme.of(context).brightness == Brightness.dark
-                              ? AppColors.darkPrimarySurface
-                              : AppColors.primarySurface,
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const GoalsScreen(),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          wallet.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppUi.textPrimary(context),
                           ),
-                        );
-                      },
+                        ),
+                        Text(
+                          wallet.type.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 12.5,
+                            color: AppUi.textSecondary(context),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: _QuickNavTile(
-                      icon: Icons.flag_rounded,
-                      label: 'Borrowed',
-                      color: AppColors.expense,
-                      lightColor: AppColors.expenseLight,
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                const LendsBorrowedScreen(initialIndex: 1),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: _QuickNavTile(
-                      icon: Icons.swap_horiz_rounded,
-                      label: 'Lends',
-                      color: AppColors.budget,
-                      lightColor: AppColors.budgetLight,
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                const LendsBorrowedScreen(initialIndex: 0),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
+                  Icon(Icons.chevron_right_rounded,
+                      color: AppUi.textHint(context)),
                 ],
               ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                    child: _QuickNavTile(
-                      icon: Icons.account_balance_wallet_rounded,
-                      label: 'Create Budget',
-                      color: AppColors.spending,
-                      lightColor: AppColors.spendingLight,
-                      onTap: () {
-                        Navigator.pop(context);
-                        Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const CreateBudgetScreen(),
-                          ),
-                        );
-                      },
-                    ),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _money(context, wallet.balance),
+                  style: GoogleFonts.inter(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    color: AppUi.textPrimary(context),
                   ),
-                ],
+                ),
               ),
             ],
           ),
@@ -282,767 +386,212 @@ class _DashboardScreenState extends State<DashboardScreen>
   }
 }
 
-// ─── Quick Nav Tile ────────────────────────────────────────────────────────────
-
-class _QuickNavTile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final Color color;
-  final Color lightColor;
+class _SeeAll extends StatelessWidget {
   final VoidCallback onTap;
-
-  const _QuickNavTile({
-    required this.icon,
-    required this.label,
-    required this.color,
-    required this.lightColor,
-    required this.onTap,
-  });
+  const _SeeAll({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 20),
-        decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? color.withValues(alpha: 0.15)
-              : lightColor,
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Column(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: color,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, color: Colors.white, size: 24),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              label,
-              style: GoogleFonts.poppins(
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-            ),
-          ],
+      child: Text(
+        'See all',
+        style: GoogleFonts.inter(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primary,
         ),
       ),
     );
   }
 }
 
-// ─── Balance Card (swipable: Total Balance ↔ Net Cash Flow) ───────────────────
+// ─── This month ───────────────────────────────────────────────────────────────
 
-class _BalanceCard extends StatefulWidget {
+class _MonthTiles extends StatelessWidget {
   final DashboardSummary summary;
-  const _BalanceCard({required this.summary});
-
-  @override
-  State<_BalanceCard> createState() => _BalanceCardState();
-}
-
-class _BalanceCardState extends State<_BalanceCard> {
-  final PageController _pageCtrl = PageController();
-  int _page = 0;
-
-  @override
-  void dispose() {
-    _pageCtrl.dispose();
-    super.dispose();
-  }
-
-  void _showCashFlowSheet(
-      BuildContext context, double cashIn, double cashOut, String sym) {
-    final netCashFlow = cashIn - cashOut;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => _CashFlowBottomSheet(
-        cashIn: cashIn,
-        cashOut: cashOut,
-        netCashFlow: netCashFlow,
-        currencySymbol: sym,
-      ),
-    );
-  }
+  const _MonthTiles({required this.summary});
 
   @override
   Widget build(BuildContext context) {
-    return Consumer2<SettingsProvider, WalletProvider>(
-      builder: (context, settings, walletProvider, _) {
-        final sym = settings.currencySymbol;
-        final cashIn = widget.summary.monthlyIncome;
-        final cashOut = widget.summary.monthlyExpenses;
-        final netCashFlow = cashIn - cashOut;
-
-        final now = DateTime.now();
-        final firstDay = DateTime(now.year, now.month, 1);
-        final lastDay = DateTime(now.year, now.month + 1, 0);
-        final dateRange =
-            '${DateFormat('MMM d, yyyy').format(firstDay)} - ${DateFormat('MMM d, yyyy').format(lastDay)}';
-
-        return Column(
-          children: [
-            SizedBox(
-              height: Responsive.scaledHeight(context, 145, extra: 38),
-              child: PageView(
-                controller: _pageCtrl,
-                onPageChanged: (p) => setState(() => _page = p),
-                children: [
-                  // ── Card 1: Total Balance ───────────────────────────────
-                  GestureDetector(
-                    onTap: () =>
-                        _showCashFlowSheet(context, cashIn, cashOut, sym),
-                    child: _TotalBalanceCard(
-                      settings: settings,
-                      totalBalance: walletProvider.totalBalance,
-                    ),
-                  ),
-
-                  // ── Card 2: Net Cash Flow ───────────────────────────────
-                  GestureDetector(
-                    onTap: () =>
-                        _showCashFlowSheet(context, cashIn, cashOut, sym),
-                    child: _NetCashFlowCard(
-                      netCashFlow: netCashFlow,
-                      cashIn: cashIn,
-                      cashOut: cashOut,
-                      dateRange: dateRange,
-                      currencySymbol: sym,
-                      visible: settings.balanceVisible,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // ── Dot indicator ─────────────────────────────────────────────
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(2, (i) {
-                final active = i == _page;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 250),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: active ? 20 : 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: active
-                        ? Colors.white.withValues(alpha: 0.9)
-                        : Colors.white.withValues(alpha: 0.35),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                );
-              }),
-            ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-// ─── Card 1 widget ─────────────────────────────────────────────────────────────
-
-class _TotalBalanceCard extends StatelessWidget {
-  final SettingsProvider settings;
-  final double totalBalance;
-
-  const _TotalBalanceCard({
-    required this.settings,
-    required this.totalBalance,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(24, 18, 24, 18),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.35),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Total Balance',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white.withValues(alpha: 0.85),
-                ),
-              ),
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: settings.toggleBalanceVisibility,
-                    child: Icon(
-                      settings.balanceVisible
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      color: Colors.white.withValues(alpha: 0.85),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(
-                      Icons.account_balance_wallet_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 300),
-            child: FittedBox(
-              key: ValueKey(settings.balanceVisible),
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                settings.balanceVisible
-                    ? CurrencyFormatter.format(totalBalance,
-                        symbol: settings.currencySymbol)
-                    : '${settings.currencySymbol} ••••••',
-                maxLines: 1,
-                softWrap: false,
-                style: GoogleFonts.poppins(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: settings.balanceVisible ? -1 : 4,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Card 2 widget ─────────────────────────────────────────────────────────────
-
-class _NetCashFlowCard extends StatelessWidget {
-  final double netCashFlow;
-  final double cashIn;
-  final double cashOut;
-  final String dateRange;
-  final String currencySymbol;
-  final bool visible;
-
-  const _NetCashFlowCard({
-    required this.netCashFlow,
-    required this.cashIn,
-    required this.cashOut,
-    required this.dateRange,
-    required this.currencySymbol,
-    required this.visible,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final pct =
-        cashIn == 0 ? 0.0 : ((netCashFlow / cashIn) * 100).clamp(-999.0, 999.0);
-    final pctStr = '${pct >= 0 ? '' : ''}${pct.toStringAsFixed(0)}%';
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.35),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Label row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Net Cash Flow',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: Colors.white.withValues(alpha: 0.8),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '− $pctStr',
-                  maxLines: 1,
-                  style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.white.withValues(alpha: 0.9),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          // Amount
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              visible
-                  ? CurrencyFormatter.format(netCashFlow,
-                      symbol: currencySymbol)
-                  : '$currencySymbol ••••••',
-              maxLines: 1,
-              softWrap: false,
-              style: GoogleFonts.poppins(
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
-                letterSpacing: visible ? -0.5 : 2,
-              ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          // Date range
-          Text(
-            dateRange,
-            style: GoogleFonts.poppins(
-              fontSize: 11,
-              color: Colors.white.withValues(alpha: 0.65),
-            ),
-          ),
-          const Spacer(),
-          // Net Income row
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  'Net Income',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.75),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          visible
-                              ? CurrencyFormatter.format(cashIn,
-                                  symbol: currencySymbol)
-                              : '••••••',
-                          maxLines: 1,
-                          softWrap: false,
-                          style: GoogleFonts.poppins(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '− 0%',
-                        maxLines: 1,
-                        style: GoogleFonts.poppins(
-                          fontSize: 10,
-                          color: Colors.white.withValues(alpha: 0.85),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Net Cash Flow Bottom Sheet ────────────────────────────────────────────────
-
-class _CashFlowBottomSheet extends StatelessWidget {
-  final double cashIn;
-  final double cashOut;
-  final double netCashFlow;
-  final String currencySymbol;
-
-  const _CashFlowBottomSheet({
-    required this.cashIn,
-    required this.cashOut,
-    required this.netCashFlow,
-    required this.currencySymbol,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textPrimary =
-        Theme.of(context).textTheme.titleLarge?.color ?? Colors.white;
-    final textSecondary =
-        Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.12),
-            blurRadius: 24,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).dividerColor,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Title
-            Text(
-              'Net Cash Flow',
-              style: GoogleFonts.poppins(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: textPrimary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Excludes loan disbursements and wallet transfers.',
-              style: GoogleFonts.poppins(
-                fontSize: 13,
-                color: textSecondary,
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Cash In row
-            _SheetRow(
-              label: 'Cash In',
-              amount: cashIn,
-              symbol: currencySymbol,
-              color: AppColors.income,
-            ),
-            const SizedBox(height: 16),
-
-            // Cash Out row
-            _SheetRow(
-              label: 'Cash Out',
-              amount: cashOut,
-              symbol: currencySymbol,
-              color: AppColors.expense,
-            ),
-            const SizedBox(height: 20),
-
-            // Divider
-            Divider(color: Theme.of(context).dividerColor),
-            const SizedBox(height: 16),
-
-            // Net Cash Flow row (bold)
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    Widget tile(String label, double v, Color color) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: AppUi.cardDecoration(context),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Net Cash Flow',
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: textPrimary,
+                  label,
+                  style: GoogleFonts.inter(
+                    fontSize: 13.5,
+                    color: AppUi.textSecondary(context),
                   ),
                 ),
-                Text(
-                  CurrencyFormatter.format(netCashFlow, symbol: currencySymbol),
-                  style: GoogleFonts.poppins(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color:
-                        netCashFlow >= 0 ? AppColors.income : AppColors.expense,
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _money(context, v),
+                    style: GoogleFonts.inter(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
-    );
-  }
-}
+          ),
+        );
 
-class _SheetRow extends StatelessWidget {
-  final String label;
-  final double amount;
-  final String symbol;
-  final Color color;
-
-  const _SheetRow({
-    required this.label,
-    required this.amount,
-    required this.symbol,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: GoogleFonts.poppins(
-            fontSize: 15,
-            color: Theme.of(context).textTheme.bodyMedium?.color,
-          ),
-        ),
-        Text(
-          CurrencyFormatter.format(amount, symbol: symbol),
-          style: GoogleFonts.poppins(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: color,
-          ),
-        ),
+        tile('Income', summary.monthlyIncome, AppColors.income),
+        const SizedBox(width: 12),
+        tile('Expenses', summary.monthlyExpenses, AppColors.expense),
       ],
     );
   }
 }
 
-// ─── Stats Grid ───────────────────────────────────────────────────────────────
+// ─── Budget card ──────────────────────────────────────────────────────────────
 
-class _StatsGrid extends StatelessWidget {
+class _BudgetCard extends StatelessWidget {
   final DashboardSummary summary;
-  const _StatsGrid({required this.summary});
+  const _BudgetCard({required this.summary});
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<SettingsProvider>(
-      builder: (context, settings, _) {
-        return Column(
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: _StatCard(
-                    label: 'This Month Income',
-                    amount: summary.monthlyIncome,
-                    icon: Icons.account_balance_wallet_rounded,
-                    iconColor: AppColors.income,
-                    visible: settings.balanceVisible,
-                    currencySymbol: settings.currencySymbol,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: _StatCard(
-                    label: 'This Month Expenses',
-                    amount: summary.monthlyExpenses,
-                    icon: Icons.receipt_long_rounded,
-                    iconColor: AppColors.expense,
-                    visible: settings.balanceVisible,
-                    currencySymbol: settings.currencySymbol,
-                  ),
-                ),
-              ],
+    void open(Widget screen) => Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => screen));
+
+    if (!summary.hasBudget) {
+      // Empty state: invite the user to set one up.
+      return Material(
+        color: AppUi.card(context),
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppColors.cardRadius),
+          onTap: () => open(const CreateBudgetScreen()),
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(AppColors.cardRadius),
+              border: Border.all(color: AppUi.border(context)),
             ),
-            const SizedBox(height: 14),
-            Row(
+            child: Row(
               children: [
-                Expanded(
-                  child: _StatCard(
-                    label: 'Remaining Budget',
-                    amount: summary.remainingBudget,
+                IconTile(
                     icon: Icons.savings_rounded,
-                    iconColor: AppColors.budget,
-                    visible: settings.balanceVisible,
-                    currencySymbol: settings.currencySymbol,
-                  ),
-                ),
+                    color: AppColors.spending,
+                    size: 48),
                 const SizedBox(width: 14),
                 Expanded(
-                  child: _StatCard(
-                    label: "Today's Spending",
-                    amount: summary.todaySpending,
-                    icon: Icons.today_rounded,
-                    iconColor: AppColors.spending,
-                    visible: settings.balanceVisible,
-                    currencySymbol: settings.currencySymbol,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Set up a budget',
+                        style: GoogleFonts.inter(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: AppUi.textPrimary(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Track your spending and stay on top.',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: AppUi.textSecondary(context),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
+                Icon(Icons.chevron_right_rounded,
+                    color: AppUi.textHint(context)),
               ],
             ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _StatCard extends StatelessWidget {
-  final String label;
-  final double amount;
-  final IconData icon;
-  final Color iconColor;
-  final bool visible;
-  final String currencySymbol;
-
-  const _StatCard({
-    required this.label,
-    required this.amount,
-    required this.icon,
-    required this.iconColor,
-    required this.visible,
-    required this.currencySymbol,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Colors.black.withValues(alpha: 0.3)
-                : Colors.black.withValues(alpha: 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
           ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+        ),
+      );
+    }
+
+    final pct = (summary.budgetSpent / summary.budgetLimit).clamp(0.0, 1.0);
+    final over = summary.budgetSpent > summary.budgetLimit;
+    final barColor = over
+        ? AppColors.expense
+        : pct >= 0.8
+            ? AppColors.spending
+            : AppColors.primary;
+
+    return Material(
+      color: AppUi.card(context),
+      borderRadius: BorderRadius.circular(AppColors.cardRadius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
+        onTap: () => open(const BudgetsScreen()),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppColors.cardRadius),
+            border: Border.all(color: AppUi.border(context)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      over
+                          ? '${_money(context, summary.budgetSpent - summary.budgetLimit)} over budget'
+                          : '${_money(context, summary.budgetLimit - summary.budgetSpent)} left',
+                      style: GoogleFonts.inter(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        color: over
+                            ? AppColors.expense
+                            : AppUi.textPrimary(context),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '${(summary.budgetSpent / summary.budgetLimit * 100).floor()}%',
+                    style: GoogleFonts.inter(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppUi.textSecondary(context),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right_rounded,
+                      color: AppUi.textHint(context)),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: pct,
+                  minHeight: 8,
+                  backgroundColor: AppUi.raised(context),
+                  valueColor: AlwaysStoppedAnimation(barColor),
                 ),
-                child: Icon(icon, color: iconColor, size: 20),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '${_money(context, summary.budgetSpent)} of ${_money(context, summary.budgetLimit)} spent this month',
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  color: AppUi.textSecondary(context),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            label,
-            style: GoogleFonts.poppins(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color:
-                  Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 4),
-          AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            child: FittedBox(
-              key: ValueKey(visible),
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                visible
-                    ? CurrencyFormatter.format(amount, symbol: currencySymbol)
-                    : '••••••',
-                style: GoogleFonts.poppins(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).textTheme.titleLarge?.color ??
-                      Colors.white,
-                ),
-                maxLines: 1,
-                softWrap: false,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -1057,70 +606,34 @@ class _RecentTransactionsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                'Recent Transactions',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.poppins(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).textTheme.titleLarge?.color ??
-                      Colors.white,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () {
-                // Switch to Transactions tab via MainScaffold
-                final scaffold =
-                    context.findAncestorStateOfType<MainScaffoldState>();
-                scaffold?.setTab(1);
-              },
-              child: Text(
-                '+ View All',
-                style: GoogleFonts.poppins(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-          ],
+        SectionHeader(
+          'Recent transactions',
+          trailing: _SeeAll(
+            onTap: () => context
+                .findAncestorStateOfType<MainScaffoldState>()
+                ?.setTab(MainScaffoldState.timelineTab),
+          ),
         ),
-        const SizedBox(height: 14),
         if (transactions.isEmpty)
-          _EmptyTransactions()
+          const _EmptyTransactions()
         else
           Container(
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surface,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
+            decoration: AppUi.cardDecoration(context),
+            child: Column(
+              children: [
+                for (var i = 0; i < transactions.length; i++) ...[
+                  if (i > 0)
+                    Divider(
+                      height: 1,
+                      indent: 74,
+                      endIndent: 18,
+                      color: AppUi.border(context),
+                    ),
+                  _TransactionTile(transaction: transactions[i]),
+                ],
               ],
-            ),
-            child: ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: transactions.length,
-              separatorBuilder: (_, __) => const Divider(
-                height: 1,
-                indent: 70,
-                endIndent: 16,
-              ),
-              itemBuilder: (context, index) {
-                return _TransactionTile(transaction: transactions[index]);
-              },
             ),
           ),
       ],
@@ -1129,38 +642,32 @@ class _RecentTransactionsSection extends StatelessWidget {
 }
 
 class _EmptyTransactions extends StatelessWidget {
+  const _EmptyTransactions();
+
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      decoration: AppUi.cardDecoration(context),
       child: Column(
         children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 48,
-            color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white,
-          ),
+          Icon(Icons.receipt_long_outlined,
+              size: 40, color: AppUi.textHint(context)),
           const SizedBox(height: 12),
           Text(
             'No transactions yet',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 15,
               fontWeight: FontWeight.w600,
-              color:
-                  Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+              color: AppUi.textPrimary(context),
             ),
           ),
           const SizedBox(height: 4),
           Text(
-            'Add your first income or expense below',
-            style: GoogleFonts.poppins(
+            'Tap + to add your first income or expense.',
+            style: GoogleFonts.inter(
               fontSize: 13,
-              color:
-                  Theme.of(context).textTheme.bodySmall?.color ?? Colors.white,
+              color: AppUi.textSecondary(context),
             ),
             textAlign: TextAlign.center,
           ),
@@ -1183,25 +690,14 @@ class _TransactionTile extends StatelessWidget {
         (type == CategoryType.income
             ? AppCategory.defaultIncomeCategories.last
             : AppCategory.defaultExpenseCategories.last);
-    final settings = context.watch<SettingsProvider>();
     final isIncome = transaction.isIncome;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       child: Row(
         children: [
-          // Category icon
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: category.lightColor,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(category.icon, color: category.color, size: 22),
-          ),
+          IconTile(icon: category.icon, color: category.color, size: 44),
           const SizedBox(width: 14),
-          // Title + date
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1210,22 +706,20 @@ class _TransactionTile extends StatelessWidget {
                   transaction.displayTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    fontSize: 14,
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: Theme.of(context).textTheme.titleLarge?.color ??
-                        Colors.white,
+                    color: AppUi.textPrimary(context),
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  CurrencyFormatter.relativeDate(transaction.date),
+                  transaction.walletName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    fontSize: 12,
-                    color: Theme.of(context).textTheme.bodyMedium?.color ??
-                        Colors.white,
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    color: AppUi.textSecondary(context),
                   ),
                 ),
               ],
@@ -1233,7 +727,7 @@ class _TransactionTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 140),
+            constraints: const BoxConstraints(maxWidth: 150),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -1241,235 +735,30 @@ class _TransactionTile extends StatelessWidget {
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerRight,
                   child: Text(
-                    settings.balanceVisible
-                        ? CurrencyFormatter.formatWithSign(
-                            transaction.signedAmount,
-                            symbol: settings.currencySymbol,
-                          )
-                        : '••••',
+                    _money(context, transaction.amount),
                     maxLines: 1,
                     softWrap: false,
-                    style: GoogleFonts.poppins(
-                      fontSize: 14,
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: isIncome ? AppColors.income : AppColors.expense,
                     ),
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 3),
                 Text(
-                  transaction.walletName,
+                  CurrencyFormatter.relativeDate(transaction.date),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
-                    fontSize: 11,
-                    color: Theme.of(context).textTheme.bodySmall?.color ??
-                        Colors.white,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: AppUi.textSecondary(context),
                   ),
                 ),
               ],
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-// ─── Add Transaction Sheet ────────────────────────────────────────────────────
-
-class _AddTransactionSheet extends StatelessWidget {
-  final Future<void> Function(TransactionType) onAdd;
-  const _AddTransactionSheet({required this.onAdd});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.15),
-            blurRadius: 24,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // Handle bar
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Theme.of(context).dividerColor,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              'Add Transaction',
-              style: GoogleFonts.poppins(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context).textTheme.titleLarge?.color,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                // Add Income
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () {
-                      Navigator.pop(context);
-                      onAdd(TransactionType.income);
-                    },
-                    child: Container(
-                      height: 130,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isDark
-                              ? [
-                                  const Color(0xFF1A6B3A),
-                                  const Color(0xFF27AE60)
-                                ]
-                              : [
-                                  const Color(0xFF27AE60),
-                                  const Color(0xFF2ECC71)
-                                ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF27AE60).withOpacity(0.35),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.arrow_upward_rounded,
-                              color: Colors.white,
-                              size: 28,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'Add Income',
-                            style: GoogleFonts.poppins(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Salary, gifts, etc.',
-                            style: GoogleFonts.poppins(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w400,
-                              color: Colors.white.withOpacity(0.8),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                // Add Expense
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () {
-                      Navigator.pop(context);
-                      onAdd(TransactionType.expense);
-                    },
-                    child: Container(
-                      height: 130,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isDark
-                              ? [
-                                  const Color(0xFF7B1C1C),
-                                  const Color(0xFFE74C3C)
-                                ]
-                              : [
-                                  const Color(0xFFE74C3C),
-                                  const Color(0xFFFF6B6B)
-                                ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFFE74C3C).withOpacity(0.35),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 52,
-                            height: 52,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.arrow_downward_rounded,
-                              color: Colors.white,
-                              size: 28,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            'Add Expense',
-                            style: GoogleFonts.poppins(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Bills, shopping, etc.',
-                            style: GoogleFonts.poppins(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w400,
-                              color: Colors.white.withOpacity(0.8),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
       ),
     );
   }
@@ -1532,13 +821,6 @@ class _SmsDraftsBannerCardState extends State<_SmsDraftsBannerCard> {
             color: cardColor,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: borderColor),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.primary.withValues(alpha: 0.08),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
           ),
           child: Stack(
             children: [
@@ -1603,7 +885,7 @@ class _SmsDraftsBannerCardState extends State<_SmsDraftsBannerCard> {
                               children: [
                                 Text(
                                   '${pending.length} Pending Transaction${pending.length == 1 ? '' : 's'}',
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w700,
                                       color: Theme.of(context)
@@ -1613,7 +895,7 @@ class _SmsDraftsBannerCardState extends State<_SmsDraftsBannerCard> {
                                 ),
                                 Text(
                                   'Tap to review & save',
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w500,
                                     color: Theme.of(context)
@@ -1661,7 +943,7 @@ class _SmsDraftsBannerCardState extends State<_SmsDraftsBannerCard> {
                             padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                             child: Text(
                               '+ ${pending.length - 3} more drafts',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
                                 color: Theme.of(context)
@@ -1686,15 +968,19 @@ class _SmsDraftsBannerCardState extends State<_SmsDraftsBannerCard> {
                               ),
                               icon: const Icon(Icons.inbox_rounded, size: 18),
                               label: Text('View All ${pending.length} Drafts',
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600)),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
+                                // The theme's tall padding would clip the
+                                // label inside this 42-high button.
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 16),
                                 shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(10)),
+                                    borderRadius: BorderRadius.circular(21)),
                               ),
                             ),
                           ),
@@ -1776,7 +1062,7 @@ class _MiniDraftTile extends StatelessWidget {
                     draft.title.isEmpty ? draft.bank : draft.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: isDark
@@ -1788,7 +1074,7 @@ class _MiniDraftTile extends StatelessWidget {
                     '${draft.bank} · ${draft.category}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 10,
                       fontWeight: FontWeight.w500,
                       color: Theme.of(context).textTheme.bodySmall?.color,
@@ -1816,7 +1102,7 @@ class _MiniDraftTile extends StatelessWidget {
                             ),
                       maxLines: 1,
                       softWrap: false,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                           color: accent),
@@ -1828,7 +1114,7 @@ class _MiniDraftTile extends StatelessWidget {
                         : CurrencyFormatter.shortDate(draft.transactionDate!),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 10,
                       color: Theme.of(context).textTheme.bodySmall?.color,
                     ),
@@ -1932,7 +1218,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('Enter a valid amount.',
-            style: GoogleFonts.poppins(fontSize: 13)),
+            style: GoogleFonts.inter(fontSize: 13)),
         backgroundColor: AppColors.expense,
       ));
       return;
@@ -1997,7 +1283,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
   InputDecoration _inputDec(String hint, Color borderColor, bool isDark) =>
       InputDecoration(
         hintText: hint,
-        hintStyle: GoogleFonts.poppins(fontSize: 13),
+        hintStyle: GoogleFonts.inter(fontSize: 13),
         isDense: true,
         filled: true,
         fillColor: isDark ? AppColors.darkSurface : Colors.white,
@@ -2063,7 +1349,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Review SMS Draft',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w700,
                                 color: isDark
@@ -2074,7 +1360,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                             'From ${widget.draft.bank} · ${widget.draft.transactionDate == null ? 'Unknown date' : CurrencyFormatter.shortDate(widget.draft.transactionDate!)}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 12,
                               color:
                                   Theme.of(context).textTheme.bodySmall?.color,
@@ -2104,7 +1390,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                       '${CurrencyFormatter.format(double.tryParse(_amountCtrl.text.replaceAll(',', '')) ?? widget.draft.amount, symbol: symbol)}',
                       maxLines: 1,
                       softWrap: false,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 30,
                         fontWeight: FontWeight.w800,
                         color: _kind == DraftKind.income
@@ -2137,12 +1423,12 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
 
                 // Title
                 Text('Title',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 12, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 TextField(
                   controller: _titleCtrl,
-                  style: GoogleFonts.poppins(fontSize: 14),
+                  style: GoogleFonts.inter(fontSize: 14),
                   decoration:
                       _inputDec('Merchant / description', borderColor, isDark),
                 ),
@@ -2150,7 +1436,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
 
                 // Amount (editable)
                 Text('Amount',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 12, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 TextField(
@@ -2160,7 +1446,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))
                   ],
-                  style: GoogleFonts.poppins(fontSize: 14),
+                  style: GoogleFonts.inter(fontSize: 14),
                   onChanged: (_) => setState(() {}),
                   decoration: _inputDec('$symbol 0.00', borderColor, isDark)
                       .copyWith(prefixText: '$symbol  '),
@@ -2170,7 +1456,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                 // Category chips
                 if (!isWithdrawal) ...[
                   Text('Category',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 12, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   Wrap(
@@ -2200,7 +1486,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                                 ),
                                 child: Text(
                                   c,
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
                                     color: c == _category
@@ -2221,14 +1507,14 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                 // Wallet / transfer pickers
                 if (isWithdrawal) ...[
                   Text('From wallet (${widget.draft.bank})',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 12, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<int>(
                     value: fromWallet?.id,
                     isExpanded: true,
                     decoration: _inputDec('Bank wallet', borderColor, isDark),
-                    style: GoogleFonts.poppins(fontSize: 14),
+                    style: GoogleFonts.inter(fontSize: 14),
                     items: wallets
                         .map((w) =>
                             DropdownMenuItem(value: w.id, child: Text(w.name)))
@@ -2237,14 +1523,14 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                   ),
                   const SizedBox(height: 14),
                   Text('To wallet (Cash)',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 12, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<int>(
                     value: toWallet?.id,
                     isExpanded: true,
                     decoration: _inputDec('Cash wallet', borderColor, isDark),
-                    style: GoogleFonts.poppins(fontSize: 14),
+                    style: GoogleFonts.inter(fontSize: 14),
                     items: wallets
                         .map((w) =>
                             DropdownMenuItem(value: w.id, child: Text(w.name)))
@@ -2254,7 +1540,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                   const SizedBox(height: 14),
                 ] else ...[
                   Text('Wallet',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 12, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<String>(
@@ -2263,7 +1549,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                         : walletNames.firstOrNull,
                     isExpanded: true,
                     decoration: _inputDec('Wallet', borderColor, isDark),
-                    style: GoogleFonts.poppins(fontSize: 14),
+                    style: GoogleFonts.inter(fontSize: 14),
                     items: walletNames
                         .map((w) => DropdownMenuItem(value: w, child: Text(w)))
                         .toList(),
@@ -2276,7 +1562,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
 
                 // Date picker
                 Text('Date',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 12, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 GestureDetector(
@@ -2297,7 +1583,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                           _date == null
                               ? 'Now'
                               : CurrencyFormatter.shortDate(_date!),
-                          style: GoogleFonts.poppins(fontSize: 14),
+                          style: GoogleFonts.inter(fontSize: 14),
                         ),
                       ],
                     ),
@@ -2324,7 +1610,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                             child: Text('Dismiss',
                                 maxLines: 1,
                                 softWrap: false,
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                     fontSize: 15, fontWeight: FontWeight.w600)),
                           ),
                         ),
@@ -2354,7 +1640,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
                                   child: Text('Save Transaction',
                                       maxLines: 1,
                                       softWrap: false,
-                                      style: GoogleFonts.poppins(
+                                      style: GoogleFonts.inter(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w600)),
                                 ),
@@ -2412,7 +1698,7 @@ class _DashboardKindSelector extends StatelessWidget {
                       label,
                       maxLines: 1,
                       softWrap: false,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 12,
                           fontWeight: FontWeight.w600,
                           color: selected

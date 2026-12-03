@@ -64,7 +64,7 @@ class _SmsCaptureScreenState extends State<SmsCaptureScreen> {
   void _showSnack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(message, style: GoogleFonts.poppins(fontSize: 13)),
+      content: Text(message, style: GoogleFonts.inter(fontSize: 13)),
       backgroundColor: AppColors.primary,
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -107,7 +107,7 @@ class _SmsCaptureScreenState extends State<SmsCaptureScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text('Auto Capture',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         backgroundColor: Colors.transparent,
         elevation: 0,
       ),
@@ -196,11 +196,11 @@ class _SmsCaptureScreenState extends State<SmsCaptureScreen> {
                       onChanged: _toggleEnabled,
                       activeColor: AppColors.primary,
                       title: Text('Auto Capture',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 15, fontWeight: FontWeight.w700)),
                       subtitle: Text(
                         'Drafts appear when your bank texts. You review before anything is saved.',
-                        style: GoogleFonts.poppins(fontSize: 12, height: 1.3),
+                        style: GoogleFonts.inter(fontSize: 12, height: 1.3),
                       ),
                     ),
                   ),
@@ -211,7 +211,7 @@ class _SmsCaptureScreenState extends State<SmsCaptureScreen> {
                   const SizedBox(height: 4),
                   Text(
                     'Only messages from these senders are captured — the rest are never touched.',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 12,
                         color: Theme.of(context).textTheme.bodySmall?.color,
                         fontWeight: FontWeight.w600),
@@ -296,7 +296,7 @@ class _SenderWhitelistState extends State<_SenderWhitelist> {
               activeColor: AppColors.primary,
               dense: true,
               title: Text(presets[i],
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 14, fontWeight: FontWeight.w600)),
             ),
           ],
@@ -367,7 +367,7 @@ class _CustomSenderAdderState extends State<_CustomSenderAdder> {
                     child: Text(id,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 14, fontWeight: FontWeight.w600)),
                   ),
                   _TinyButton(
@@ -382,10 +382,10 @@ class _CustomSenderAdderState extends State<_CustomSenderAdder> {
                 child: TextField(
                   controller: _controller,
                   textCapitalization: TextCapitalization.characters,
-                  style: GoogleFonts.poppins(fontSize: 14),
+                  style: GoogleFonts.inter(fontSize: 14),
                   decoration: InputDecoration(
                     hintText: 'Add custom sender ID',
-                    hintStyle: GoogleFonts.poppins(fontSize: 13),
+                    hintStyle: GoogleFonts.inter(fontSize: 13),
                     isDense: true,
                     filled: true,
                     fillColor: isDark ? AppColors.darkSurface : Colors.white,
@@ -482,7 +482,7 @@ class _DetectedBanksCard extends StatelessWidget {
                       children: [
                         Text(
                           '${banks.length} bank${banks.length == 1 ? '' : 's'} detected',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 14, fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 2),
@@ -490,7 +490,7 @@ class _DetectedBanksCard extends StatelessWidget {
                           'Capturing: $joined',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 12,
                             color: Theme.of(context).textTheme.bodySmall?.color,
                             fontWeight: FontWeight.w600,
@@ -528,7 +528,7 @@ class _DetectedBanksCard extends StatelessWidget {
                       const SizedBox(width: 12),
                       Text(
                         'Scanning SMS history…',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                     ],
@@ -541,7 +541,7 @@ class _DetectedBanksCard extends StatelessWidget {
                       icon: const Icon(Icons.history_rounded, size: 18),
                       label: Text(
                         'Scan Full SMS History',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 13, fontWeight: FontWeight.w600),
                       ),
                       style: ElevatedButton.styleFrom(
@@ -623,10 +623,10 @@ class _ParseTesterState extends State<_ParseTester> {
           TextField(
             controller: _controller,
             maxLines: 4,
-            style: GoogleFonts.poppins(fontSize: 13),
+            style: GoogleFonts.inter(fontSize: 13),
             decoration: InputDecoration(
               hintText: 'Paste a real bank SMS to verify on-device parsing…',
-              hintStyle: GoogleFonts.poppins(fontSize: 13),
+              hintStyle: GoogleFonts.inter(fontSize: 13),
               filled: true,
               fillColor: isDark ? AppColors.darkSurface : Colors.white,
               contentPadding: const EdgeInsets.all(12),
@@ -655,7 +655,7 @@ class _ParseTesterState extends State<_ParseTester> {
                         borderRadius: BorderRadius.circular(10)),
                   ),
                   child: Text('Parse',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 14, fontWeight: FontWeight.w600)),
                 ),
               ),
@@ -664,7 +664,7 @@ class _ParseTesterState extends State<_ParseTester> {
                 Expanded(
                   child: Text(
                     _resultText!,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: _isError ? AppColors.expense : AppColors.income,
@@ -689,7 +689,7 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: GoogleFonts.poppins(
+      style: GoogleFonts.inter(
         fontSize: 16,
         fontWeight: FontWeight.w700,
         color: Theme.of(context).textTheme.titleLarge?.color,
@@ -726,13 +726,13 @@ class _SectionRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: Theme.of(context).textTheme.titleLarge?.color)),
                 const SizedBox(height: 2),
                 Text(subtitle,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 12,
                         color: Theme.of(context).textTheme.bodySmall?.color,
                         fontWeight: FontWeight.w600)),
@@ -782,13 +782,13 @@ class _TapCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           color: Colors.white,
                           fontSize: 15,
                           fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text(subtitle,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           color: Colors.white.withOpacity(0.85), fontSize: 12)),
                 ],
               ),
@@ -817,7 +817,7 @@ class _TinyButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(8),
         ),
         child: Text(label,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppColors.primary)),
@@ -929,7 +929,7 @@ class _HistoryScanProgressSheetState extends State<_HistoryScanProgressSheet> {
             // Title
             Text(
               _done ? 'Scan Complete!' : 'Scanning SMS History…',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   fontSize: 18, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 8),
@@ -938,7 +938,7 @@ class _HistoryScanProgressSheetState extends State<_HistoryScanProgressSheet> {
               _done
                   ? 'Found $_inserted transaction${_inserted == 1 ? '' : 's'} in $_scanned messages'
                   : 'Read $_scanned messages • $_inserted transaction${_inserted == 1 ? '' : 's'} found',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 14,
                 color: Theme.of(context).textTheme.bodySmall?.color,
               ),
@@ -959,7 +959,7 @@ class _HistoryScanProgressSheetState extends State<_HistoryScanProgressSheet> {
               const SizedBox(height: 12),
               Text(
                 'This may take a moment for large inboxes…',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 11,
                   color: Theme.of(context).textTheme.bodySmall?.color,
                 ),
@@ -971,7 +971,7 @@ class _HistoryScanProgressSheetState extends State<_HistoryScanProgressSheet> {
               const SizedBox(height: 16),
               Text(
                 'Opening draft inbox…',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 12,
                   color: Theme.of(context).textTheme.bodySmall?.color,
                 ),

@@ -85,7 +85,7 @@ class _OtnSetupScreenState extends State<OtnSetupScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content:
-            Text('Settings saved', style: GoogleFonts.poppins(fontSize: 13)),
+            Text('Settings saved', style: GoogleFonts.inter(fontSize: 13)),
         backgroundColor: AppColors.primary,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -179,7 +179,7 @@ class _OtnSetupScreenState extends State<OtnSetupScreen> {
                       _SetupRow(
                         title: 'Currency symbol',
                         valueWidget: Text(symbol,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                                 fontWeight: FontWeight.w700, fontSize: 15)),
                       ),
                       _Divider(color: borderColor),
@@ -216,7 +216,7 @@ class _OtnSetupScreenState extends State<OtnSetupScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text('Auto-OT',
-                                      style: GoogleFonts.poppins(
+                                      style: GoogleFonts.inter(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
                                           color: Theme.of(context)
@@ -225,7 +225,7 @@ class _OtnSetupScreenState extends State<OtnSetupScreen> {
                                               ?.color)),
                                   const SizedBox(height: 2),
                                   Text('Calculate OT from daily attendance',
-                                      style: GoogleFonts.poppins(
+                                      style: GoogleFonts.inter(
                                           fontSize: 13,
                                           color: Theme.of(context)
                                               .textTheme
@@ -278,7 +278,7 @@ class _OtnSetupScreenState extends State<OtnSetupScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text('ETF rate (%)',
-                                      style: GoogleFonts.poppins(
+                                      style: GoogleFonts.inter(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w700,
                                           color: Theme.of(context)
@@ -288,7 +288,7 @@ class _OtnSetupScreenState extends State<OtnSetupScreen> {
                                   const SizedBox(height: 2),
                                   Text(
                                     'Employer-paid — for reference\nonly, not deducted from your net',
-                                    style: GoogleFonts.poppins(
+                                    style: GoogleFonts.inter(
                                         fontSize: 12,
                                         color: Theme.of(context)
                                             .textTheme
@@ -326,7 +326,7 @@ class _OtnSetupScreenState extends State<OtnSetupScreen> {
                           Icon(Icons.add, size: 18, color: AppColors.primary),
                           const SizedBox(width: 4),
                           Text('Add',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.primary)),
@@ -348,7 +348,7 @@ class _OtnSetupScreenState extends State<OtnSetupScreen> {
                     child: Text(
                       'No allowances yet. Tap Add to create one.',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 13,
                           color: Theme.of(context).textTheme.bodySmall?.color,
                           fontWeight: FontWeight.w600),
@@ -391,7 +391,7 @@ class _OtnSetupScreenState extends State<OtnSetupScreen> {
                           Icon(Icons.add, size: 18, color: AppColors.expense),
                           const SizedBox(width: 4),
                           Text('Add',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                   fontSize: 15,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.expense)),
@@ -413,7 +413,7 @@ class _OtnSetupScreenState extends State<OtnSetupScreen> {
                     child: Text(
                       'No deductions yet. Tap Add to create one.',
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 13,
                           color: Theme.of(context).textTheme.bodySmall?.color,
                           fontWeight: FontWeight.w600),
@@ -473,7 +473,7 @@ class _OtnSetupScreenState extends State<OtnSetupScreen> {
                       child: CircularProgressIndicator(
                           color: Colors.white, strokeWidth: 2))
                   : Text('Save Settings',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 16, fontWeight: FontWeight.w600)),
             ),
           ),
@@ -513,7 +513,7 @@ class _AllowanceRow extends StatelessWidget {
                 Text(allowance.name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: Theme.of(context).textTheme.titleLarge?.color)),
@@ -525,7 +525,7 @@ class _AllowanceRow extends StatelessWidget {
                           '$symbol ${allowance.amount.toStringAsFixed(0)}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                               color: AppColors.primary)),
@@ -543,7 +543,7 @@ class _AllowanceRow extends StatelessWidget {
                           child: Text('EPF eligible',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                   color: AppColors.primary)),
@@ -613,7 +613,7 @@ class _AllowanceSheetState extends State<_AllowanceSheet> {
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('Please enter an allowance name.',
-            style: GoogleFonts.poppins(fontSize: 13)),
+            style: GoogleFonts.inter(fontSize: 13)),
         backgroundColor: AppColors.expense,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -674,7 +674,7 @@ class _AllowanceSheetState extends State<_AllowanceSheet> {
                       widget.existing != null
                           ? 'Edit Allowance'
                           : 'Add Allowance',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
                           color: Theme.of(context).textTheme.titleLarge?.color),
@@ -690,7 +690,7 @@ class _AllowanceSheetState extends State<_AllowanceSheet> {
 
                 // Name field
                 Text('Allowance name',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: Theme.of(context).textTheme.titleLarge?.color)),
@@ -698,10 +698,10 @@ class _AllowanceSheetState extends State<_AllowanceSheet> {
                 TextField(
                   controller: _nameController,
                   textCapitalization: TextCapitalization.words,
-                  style: GoogleFonts.poppins(fontSize: 15),
+                  style: GoogleFonts.inter(fontSize: 15),
                   decoration: InputDecoration(
                     hintText: 'e.g. Transport, Meal',
-                    hintStyle: GoogleFonts.poppins(
+                    hintStyle: GoogleFonts.inter(
                         fontSize: 15,
                         color: isDark
                             ? AppColors.darkTextHint
@@ -729,7 +729,7 @@ class _AllowanceSheetState extends State<_AllowanceSheet> {
 
                 // Amount field
                 Text('Amount',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: Theme.of(context).textTheme.titleLarge?.color)),
@@ -741,17 +741,17 @@ class _AllowanceSheetState extends State<_AllowanceSheet> {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))
                   ],
-                  style: GoogleFonts.poppins(fontSize: 15),
+                  style: GoogleFonts.inter(fontSize: 15),
                   decoration: InputDecoration(
                     prefixText: '$symbol  ',
-                    prefixStyle: GoogleFonts.poppins(
+                    prefixStyle: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w500,
                         color: isDark
                             ? AppColors.darkTextSecondary
                             : AppColors.textSecondary),
                     hintText: '0.00',
-                    hintStyle: GoogleFonts.poppins(
+                    hintStyle: GoogleFonts.inter(
                         fontSize: 15,
                         color: isDark
                             ? AppColors.darkTextHint
@@ -802,7 +802,7 @@ class _AllowanceSheetState extends State<_AllowanceSheet> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text('EPF eligible',
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w700,
                                       color: _epfEligible
@@ -814,7 +814,7 @@ class _AllowanceSheetState extends State<_AllowanceSheet> {
                               const SizedBox(height: 2),
                               Text(
                                   'This allowance counts toward EPF calculation',
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
                                       color: Theme.of(context)
@@ -853,7 +853,7 @@ class _AllowanceSheetState extends State<_AllowanceSheet> {
                       widget.existing != null
                           ? 'Update Allowance'
                           : 'Add Allowance',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 16, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -878,7 +878,7 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       title,
-      style: GoogleFonts.poppins(
+      style: GoogleFonts.inter(
         fontSize: 16,
         fontWeight: FontWeight.w700,
         color: Theme.of(context).textTheme.titleLarge?.color,
@@ -903,7 +903,7 @@ class _SetupRow extends StatelessWidget {
           Expanded(
             child: Text(
               title,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).textTheme.titleLarge?.color,
@@ -948,14 +948,14 @@ class _InlineTextField extends StatelessWidget {
         inputFormatters: [
           FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))
         ],
-        style: GoogleFonts.poppins(fontSize: 15, fontWeight: FontWeight.w700),
+        style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w700),
         decoration: InputDecoration(
           isDense: true,
           contentPadding:
               const EdgeInsets.symmetric(vertical: 4, horizontal: 0),
           border: InputBorder.none,
           hintText: hint,
-          hintStyle: GoogleFonts.poppins(
+          hintStyle: GoogleFonts.inter(
             fontSize: 15,
             fontWeight: FontWeight.w700,
             color: isDark ? AppColors.darkTextHint : AppColors.textHint,
@@ -995,7 +995,7 @@ class _DeductionRow extends StatelessWidget {
                   deduction.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
                       color: Theme.of(context).textTheme.titleLarge?.color),
@@ -1003,7 +1003,7 @@ class _DeductionRow extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   '- $symbol ${deduction.amount.toStringAsFixed(0)}',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: AppColors.expense),
@@ -1068,7 +1068,7 @@ class _DeductionSheetState extends State<_DeductionSheet> {
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('Please enter a deduction name.',
-            style: GoogleFonts.poppins(fontSize: 13)),
+            style: GoogleFonts.inter(fontSize: 13)),
         backgroundColor: AppColors.expense,
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -1127,7 +1127,7 @@ class _DeductionSheetState extends State<_DeductionSheet> {
                       widget.existing != null
                           ? 'Edit Deduction'
                           : 'Add Deduction',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 18,
                           fontWeight: FontWeight.w700,
                           color: Theme.of(context).textTheme.titleLarge?.color),
@@ -1143,7 +1143,7 @@ class _DeductionSheetState extends State<_DeductionSheet> {
 
                 // Name field
                 Text('Deduction name',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: Theme.of(context).textTheme.titleLarge?.color)),
@@ -1151,10 +1151,10 @@ class _DeductionSheetState extends State<_DeductionSheet> {
                 TextField(
                   controller: _nameController,
                   textCapitalization: TextCapitalization.words,
-                  style: GoogleFonts.poppins(fontSize: 15),
+                  style: GoogleFonts.inter(fontSize: 15),
                   decoration: InputDecoration(
                     hintText: 'e.g. Loan, Advance',
-                    hintStyle: GoogleFonts.poppins(
+                    hintStyle: GoogleFonts.inter(
                         fontSize: 15,
                         color: isDark
                             ? AppColors.darkTextHint
@@ -1182,7 +1182,7 @@ class _DeductionSheetState extends State<_DeductionSheet> {
 
                 // Amount field
                 Text('Amount',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
                         color: Theme.of(context).textTheme.titleLarge?.color)),
@@ -1194,15 +1194,15 @@ class _DeductionSheetState extends State<_DeductionSheet> {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))
                   ],
-                  style: GoogleFonts.poppins(fontSize: 15),
+                  style: GoogleFonts.inter(fontSize: 15),
                   decoration: InputDecoration(
                     prefixText: '- $symbol  ',
-                    prefixStyle: GoogleFonts.poppins(
+                    prefixStyle: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                         color: AppColors.expense),
                     hintText: '0.00',
-                    hintStyle: GoogleFonts.poppins(
+                    hintStyle: GoogleFonts.inter(
                         fontSize: 15,
                         color: isDark
                             ? AppColors.darkTextHint
@@ -1245,7 +1245,7 @@ class _DeductionSheetState extends State<_DeductionSheet> {
                       widget.existing != null
                           ? 'Update Deduction'
                           : 'Add Deduction',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 16, fontWeight: FontWeight.w600),
                     ),
                   ),

@@ -9,6 +9,7 @@ import '../providers/lend_borrow_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../models/wallet_model.dart';
+import '../widgets/ui_kit.dart';
 
 class AddLendBorrowScreen extends StatefulWidget {
   final LendBorrowType initialType;
@@ -159,7 +160,7 @@ class _AddLendBorrowScreenState extends State<AddLendBorrowScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(msg,
-            style: GoogleFonts.poppins(fontSize: 14, color: Colors.white)),
+            style: GoogleFonts.inter(fontSize: 14, color: Colors.white)),
         behavior: SnackBarBehavior.floating,
         backgroundColor: AppColors.expense,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -177,14 +178,15 @@ class _AddLendBorrowScreenState extends State<AddLendBorrowScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back,
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded,
               color: Theme.of(context).textTheme.titleLarge?.color ??
                   Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           _isEditing ? 'Edit Entry' : 'Add Entry',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
             color:
@@ -212,7 +214,7 @@ class _AddLendBorrowScreenState extends State<AddLendBorrowScreen> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _personController,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 15,
                     color: Theme.of(context).textTheme.titleLarge?.color ??
                         Colors.white),
@@ -230,7 +232,7 @@ class _AddLendBorrowScreenState extends State<AddLendBorrowScreen> {
                 controller: _amountController,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 15,
                     color: Theme.of(context).textTheme.titleLarge?.color ??
                         Colors.white),
@@ -247,7 +249,7 @@ class _AddLendBorrowScreenState extends State<AddLendBorrowScreen> {
                 controller: _accumulatedController,
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 15,
                     color: Theme.of(context).textTheme.titleLarge?.color ??
                         Colors.white),
@@ -291,7 +293,7 @@ class _AddLendBorrowScreenState extends State<AddLendBorrowScreen> {
               TextFormField(
                 controller: _noteController,
                 maxLines: 3,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 15,
                     color: Theme.of(context).textTheme.titleLarge?.color ??
                         Colors.white),
@@ -342,7 +344,7 @@ class _AddLendBorrowScreenState extends State<AddLendBorrowScreen> {
                         )
                       : Text(
                           _isEditing ? 'Update Entry' : 'Save Entry',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 16, fontWeight: FontWeight.w600),
                         ),
                 ),
@@ -390,7 +392,7 @@ class _TypeToggle extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Text(
                   'Lent',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: selected == LendBorrowType.lent
@@ -416,7 +418,7 @@ class _TypeToggle extends StatelessWidget {
                 alignment: Alignment.center,
                 child: Text(
                   'Borrowed',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: selected == LendBorrowType.borrowed
@@ -476,7 +478,7 @@ class _StatusDropdown extends StatelessWidget {
                           child: Text(s.label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                   fontSize: 15,
                                   color: Theme.of(context)
                                           .textTheme
@@ -525,7 +527,7 @@ class _WalletDropdown extends StatelessWidget {
           isExpanded: true,
           hint: Text(
             'Select wallet',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
                 color: Theme.of(context).textTheme.bodySmall?.color ??
                     Colors.white,
                 fontSize: 15),
@@ -539,7 +541,7 @@ class _WalletDropdown extends StatelessWidget {
             DropdownMenuItem<String>(
               value: null,
               child: Text('None',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 15,
                       color: Theme.of(context).textTheme.bodyMedium?.color ??
                           Colors.white)),
@@ -565,7 +567,7 @@ class _WalletDropdown extends StatelessWidget {
                       child: Text(w.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 15,
                               color: Theme.of(context)
                                       .textTheme
@@ -593,7 +595,7 @@ class _FormLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: GoogleFonts.poppins(
+      style: GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.w500,
         color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -605,7 +607,7 @@ class _FormLabel extends StatelessWidget {
 InputDecoration _inputDecoration(BuildContext context, String hint) =>
     InputDecoration(
       hintText: hint,
-      hintStyle: GoogleFonts.poppins(
+      hintStyle: GoogleFonts.inter(
           color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white,
           fontSize: 15),
       filled: true,
@@ -660,7 +662,7 @@ class _DateField extends StatelessWidget {
             Flexible(
               child: Text(
                 DateFormat('d MMM yyyy').format(date),
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 13,
                     color: Theme.of(context).textTheme.titleLarge?.color ??
                         Colors.white),

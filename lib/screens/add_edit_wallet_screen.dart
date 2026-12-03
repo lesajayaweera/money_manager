@@ -7,6 +7,7 @@ import '../core/utils/currency_formatter.dart';
 import '../models/wallet_model.dart';
 import '../providers/settings_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../widgets/ui_kit.dart';
 
 class AddEditWalletScreen extends StatefulWidget {
   final WalletModel? wallet; // null = add mode, non-null = edit mode
@@ -127,7 +128,8 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_rounded,
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded,
               color:
                   Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
               size: 20),
@@ -135,9 +137,9 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
         ),
         title: Text(
           _isEditMode ? 'Edit Wallet' : 'Add Wallet',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color:
                 Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
           ),
@@ -155,13 +157,13 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
             _InputCard(
               child: TextFormField(
                 controller: _nameController,
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 15,
                     color: Theme.of(context).textTheme.titleLarge?.color ??
                         Colors.white),
                 decoration: InputDecoration(
                   hintText: 'e.g., Emergency Fund',
-                  hintStyle: GoogleFonts.poppins(
+                  hintStyle: GoogleFonts.inter(
                       fontSize: 15,
                       color: Theme.of(context).textTheme.bodySmall?.color ??
                           Colors.white),
@@ -200,7 +202,7 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
                     padding: const EdgeInsets.only(left: 16, right: 10),
                     child: Text(
                       'Rs.',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                         color: Theme.of(context).textTheme.titleLarge?.color ??
@@ -224,14 +226,14 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
                             RegExp(r'^\d+\.?\d{0,2}')),
                       ],
                       onChanged: (_) => setState(() {}),
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 15,
                           color:
                               Theme.of(context).textTheme.titleLarge?.color ??
                                   Colors.white),
                       decoration: InputDecoration(
                         hintText: 'e.g., 0.00',
-                        hintStyle: GoogleFonts.poppins(
+                        hintStyle: GoogleFonts.inter(
                             fontSize: 15,
                             color:
                                 Theme.of(context).textTheme.bodySmall?.color ??
@@ -297,13 +299,13 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
                     maxLength: 100,
                     maxLines: 3,
                     onChanged: (_) => setState(() {}),
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 14,
                         color: Theme.of(context).textTheme.titleLarge?.color ??
                             Colors.white),
                     decoration: InputDecoration(
                       hintText: 'Add a note about this wallet...',
-                      hintStyle: GoogleFonts.poppins(
+                      hintStyle: GoogleFonts.inter(
                           fontSize: 14,
                           color: Theme.of(context).textTheme.bodySmall?.color ??
                               Colors.white),
@@ -325,7 +327,7 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
                     bottom: 8,
                     child: Text(
                       '${_noteController.text.length}/100',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 11,
                         color: Theme.of(context).textTheme.bodySmall?.color ??
                             Colors.white,
@@ -342,17 +344,7 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
+              decoration: AppUi.cardDecoration(context),
               child: Row(
                 children: [
                   Container(
@@ -380,7 +372,7 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
                               : _nameController.text.trim(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 15,
                             fontWeight: FontWeight.w600,
                             color:
@@ -394,7 +386,7 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
                               symbol: settings.currencySymbol),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 13,
                             color:
                                 Theme.of(context).textTheme.bodyMedium?.color ??
@@ -426,7 +418,7 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
                         const SizedBox(width: 5),
                         Text(
                           _selectedStatus.displayName,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: _selectedStatus.color,
@@ -443,17 +435,7 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
             // ── Include in Total ───────────────────────────────────────
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
+              decoration: AppUi.cardDecoration(context),
               child: Row(
                 children: [
                   Expanded(
@@ -462,7 +444,7 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
                       children: [
                         Text(
                           'Include in Total Balance',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
                             color:
@@ -473,7 +455,7 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
                         const SizedBox(height: 3),
                         Text(
                           'This wallet balance will be added to your total balance.',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 12,
                             color:
                                 Theme.of(context).textTheme.bodyMedium?.color ??
@@ -521,7 +503,7 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
                 : const Icon(Icons.save_rounded, size: 20),
             label: Text(
               _isEditMode ? 'Update Wallet' : 'Save Wallet',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   fontSize: 16, fontWeight: FontWeight.w700),
             ),
             style: ElevatedButton.styleFrom(
@@ -549,7 +531,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: GoogleFonts.poppins(
+      style: GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.w700,
         color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -567,17 +549,7 @@ class _InputCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppUi.cardDecoration(context),
       child: child,
     );
   }
@@ -649,7 +621,7 @@ class _WalletTypeSelector extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(
                       type.displayName,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 10,
                         fontWeight:
                             isSelected ? FontWeight.w700 : FontWeight.w500,
@@ -706,17 +678,7 @@ class _IconDropdown extends StatelessWidget {
       onTap: () => _showPicker(context),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+        decoration: AppUi.cardDecoration(context),
         child: Row(
           children: [
             Container(
@@ -732,7 +694,7 @@ class _IconDropdown extends StatelessWidget {
             Expanded(
               child: Text(
                 'Wallet Icon',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   color: Theme.of(context).textTheme.bodyMedium?.color ??
                       Colors.white,
@@ -778,7 +740,7 @@ class _IconDropdown extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                   'Choose Icon',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: Theme.of(context).textTheme.titleLarge?.color ??
@@ -853,17 +815,7 @@ class _ColorDropdown extends StatelessWidget {
       onTap: () => _showPicker(context),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+        decoration: AppUi.cardDecoration(context),
         child: Row(
           children: [
             Container(
@@ -878,7 +830,7 @@ class _ColorDropdown extends StatelessWidget {
             Expanded(
               child: Text(
                 WalletColors.nameForColor(selected),
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 13,
                   color: Theme.of(context).textTheme.bodyMedium?.color ??
                       Colors.white,
@@ -923,7 +875,7 @@ class _ColorDropdown extends StatelessWidget {
                 const SizedBox(height: 16),
                 Text(
                   'Choose Color',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                     color: Theme.of(context).textTheme.titleLarge?.color ??
@@ -979,7 +931,7 @@ class _ColorDropdown extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 10,
                               color: Theme.of(context)
                                       .textTheme

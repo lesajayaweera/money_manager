@@ -40,7 +40,7 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text('Review Inbox',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w600)),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
@@ -63,7 +63,7 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
                       Expanded(
                         child: Text(
                           '${pending.length} draft(s) — review before anything is saved.',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
                               color:
@@ -110,7 +110,7 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
                         messenger.showSnackBar(SnackBar(
                           content: Text(
                               '$count saved · $transfers as transfer(s)',
-                              style: GoogleFonts.poppins(fontSize: 13)),
+                              style: GoogleFonts.inter(fontSize: 13)),
                           backgroundColor: AppColors.primary,
                           behavior: SnackBarBehavior.floating,
                         ));
@@ -142,19 +142,19 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: Text('Clear all drafts?',
-            style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
         content: Text(
           'This removes all pending drafts. Nothing is saved as a transaction.',
-          style: GoogleFonts.poppins(fontSize: 13),
+          style: GoogleFonts.inter(fontSize: 13),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel', style: GoogleFonts.poppins()),
+            child: Text('Cancel', style: GoogleFonts.inter()),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: Text('Clear', style: GoogleFonts.poppins()),
+            child: Text('Clear', style: GoogleFonts.inter()),
           ),
         ],
       ),
@@ -240,7 +240,7 @@ class _DraftTile extends StatelessWidget {
                   Text(draft.title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 14, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 3),
                   Row(
@@ -258,7 +258,7 @@ class _DraftTile extends StatelessWidget {
                               : isIncome
                                   ? 'Income'
                                   : 'Expense',
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 9,
                               fontWeight: FontWeight.w700,
                               color: accent),
@@ -270,7 +270,7 @@ class _DraftTile extends StatelessWidget {
                           '${draft.bank} · ${draft.category}',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                               fontSize: 11,
                               fontWeight: FontWeight.w600,
                               color:
@@ -296,7 +296,7 @@ class _DraftTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.end,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 14, fontWeight: FontWeight.w700, color: accent),
                 ),
                 const SizedBox(height: 3),
@@ -304,7 +304,7 @@ class _DraftTile extends StatelessWidget {
                   draft.transactionDate == null
                       ? 'Now'
                       : CurrencyFormatter.shortDate(draft.transactionDate!),
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
                       color: Theme.of(context).textTheme.bodySmall?.color),
@@ -389,7 +389,7 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
     if (amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('Enter a valid amount.',
-            style: GoogleFonts.poppins(fontSize: 13)),
+            style: GoogleFonts.inter(fontSize: 13)),
         backgroundColor: AppColors.expense,
       ));
       return;
@@ -505,7 +505,7 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text('Edit Draft',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                             fontSize: 18,
                             fontWeight: FontWeight.w700,
                             color:
@@ -542,7 +542,7 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
                 const SizedBox(height: 6),
                 TextField(
                   controller: _titleController,
-                  style: GoogleFonts.poppins(fontSize: 14),
+                  style: GoogleFonts.inter(fontSize: 14),
                   decoration: _inputDecoration(
                       'Merchant / description', borderColor, isDark),
                 ),
@@ -557,7 +557,7 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))
                   ],
-                  style: GoogleFonts.poppins(fontSize: 14),
+                  style: GoogleFonts.inter(fontSize: 14),
                   decoration:
                       _inputDecoration('$symbol 0.00', borderColor, isDark)
                           .copyWith(prefixText: '$symbol  '),
@@ -587,7 +587,7 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
                     isExpanded: true,
                     decoration:
                         _inputDecoration('Bank wallet', borderColor, isDark),
-                    style: GoogleFonts.poppins(fontSize: 14),
+                    style: GoogleFonts.inter(fontSize: 14),
                     items: wallets
                         .map((w) =>
                             DropdownMenuItem(value: w.id, child: Text(w.name)))
@@ -602,7 +602,7 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
                     isExpanded: true,
                     decoration:
                         _inputDecoration('Cash wallet', borderColor, isDark),
-                    style: GoogleFonts.poppins(fontSize: 14),
+                    style: GoogleFonts.inter(fontSize: 14),
                     items: wallets
                         .map((w) =>
                             DropdownMenuItem(value: w.id, child: Text(w.name)))
@@ -618,7 +618,7 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
                         : walletNames.firstOrNull,
                     isExpanded: true,
                     decoration: _inputDecoration('Wallet', borderColor, isDark),
-                    style: GoogleFonts.poppins(fontSize: 14),
+                    style: GoogleFonts.inter(fontSize: 14),
                     items: walletNames
                         .map((w) => DropdownMenuItem(value: w, child: Text(w)))
                         .toList(),
@@ -649,7 +649,7 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
                           _date == null
                               ? 'Now'
                               : CurrencyFormatter.shortDate(_date!),
-                          style: GoogleFonts.poppins(fontSize: 14),
+                          style: GoogleFonts.inter(fontSize: 14),
                         ),
                       ],
                     ),
@@ -671,7 +671,7 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
                                 borderRadius: BorderRadius.circular(12)),
                           ),
                           child: Text('Dismiss',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                   fontSize: 15, fontWeight: FontWeight.w600)),
                         ),
                       ),
@@ -696,7 +696,7 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
                                   child: CircularProgressIndicator(
                                       color: Colors.white, strokeWidth: 2))
                               : Text('Save',
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                       fontSize: 15,
                                       fontWeight: FontWeight.w600)),
                         ),
@@ -798,7 +798,7 @@ class _KindButton extends StatelessWidget {
                 child: Text(label,
                     maxLines: 1,
                     softWrap: false,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
                         color: selected
@@ -847,7 +847,7 @@ class _Chip extends StatelessWidget {
           ),
         ),
         child: Text(label,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: selected
@@ -873,7 +873,7 @@ class _SaveAllButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
         ),
         child: Text('Save all',
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
                 color: AppColors.primary)),
@@ -902,7 +902,7 @@ class _EmptyState extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               enabled ? 'No drafts yet' : 'Auto Capture is off',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
                   color: Theme.of(context).textTheme.titleLarge?.color),
@@ -913,7 +913,7 @@ class _EmptyState extends StatelessWidget {
                   ? 'Bank SMS will appear here for review.'
                   : 'Turn on Auto Capture to start tracking bank SMS.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   fontSize: 13,
                   color: Theme.of(context).textTheme.bodySmall?.color,
                   fontWeight: FontWeight.w600),
@@ -928,7 +928,7 @@ class _EmptyState extends StatelessWidget {
 InputDecoration _inputDecoration(String hint, Color borderColor, bool isDark) {
   return InputDecoration(
     hintText: hint,
-    hintStyle: GoogleFonts.poppins(
+    hintStyle: GoogleFonts.inter(
         fontSize: 14,
         color: isDark ? AppColors.darkTextHint : AppColors.textHint),
     filled: true,
@@ -956,7 +956,7 @@ class _Label extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Text(text,
-        style: GoogleFonts.poppins(
+        style: GoogleFonts.inter(
             fontSize: 13,
             fontWeight: FontWeight.w700,
             color: Theme.of(context).textTheme.titleLarge?.color));

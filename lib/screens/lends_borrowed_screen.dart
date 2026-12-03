@@ -8,6 +8,7 @@ import '../providers/lend_borrow_provider.dart';
 import '../providers/settings_provider.dart';
 import 'add_lend_borrow_screen.dart';
 import 'lend_borrow_detail_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class LendsBorrowedScreen extends StatefulWidget {
   final int initialIndex;
@@ -138,9 +139,9 @@ class _LendsBorrowedScreenState extends State<LendsBorrowedScreen>
       scrolledUnderElevation: 0,
       title: Text(
         'Lends & Borrowed',
-        style: GoogleFonts.poppins(
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
+        style: GoogleFonts.inter(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
           color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
         ),
       ),
@@ -199,9 +200,9 @@ class _ToggleTabs extends StatelessWidget {
         unselectedLabelColor: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
         dividerColor: Colors.transparent,
         labelStyle:
-            GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w600),
+            GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w600),
         unselectedLabelStyle:
-            GoogleFonts.poppins(fontSize: 14, fontWeight: FontWeight.w500),
+            GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.w500),
         tabs: const [
           Tab(text: 'Lent'),
           Tab(text: 'Borrowed'),
@@ -242,7 +243,7 @@ class _SummaryCards extends StatelessWidget {
                         'You Will Receive',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppColors.income,
                           fontWeight: FontWeight.w500,
@@ -257,7 +258,7 @@ class _SummaryCards extends StatelessWidget {
                               symbol: settings.currencySymbol),
                           maxLines: 1,
                           softWrap: false,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: AppColors.income,
@@ -302,7 +303,7 @@ class _SummaryCards extends StatelessWidget {
                         'You Need to Pay',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 12,
                           color: AppColors.expense,
                           fontWeight: FontWeight.w500,
@@ -317,7 +318,7 @@ class _SummaryCards extends StatelessWidget {
                               symbol: settings.currencySymbol),
                           maxLines: 1,
                           softWrap: false,
-                          style: GoogleFonts.poppins(
+                          style: GoogleFonts.inter(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
                             color: AppColors.expense,
@@ -356,7 +357,7 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: GoogleFonts.poppins(
+      style: GoogleFonts.inter(
         fontSize: 16,
         fontWeight: FontWeight.w700,
         color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -374,17 +375,7 @@ class _EntriesList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      decoration: AppUi.cardDecoration(context),
       child: ListView.separated(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
@@ -444,7 +435,7 @@ class _EntryTile extends StatelessWidget {
               child: Center(
                 child: Text(
                   initials,
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 18,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
@@ -462,7 +453,7 @@ class _EntryTile extends StatelessWidget {
                     entry.personName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -474,7 +465,7 @@ class _EntryTile extends StatelessWidget {
                         symbol: settings.currencySymbol),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 13,
                       color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                     ),
@@ -483,7 +474,7 @@ class _EntryTile extends StatelessWidget {
                     'Due: ${CurrencyFormatter.shortDate(entry.dueDate)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 12,
                       color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                     ),
@@ -514,7 +505,7 @@ class _StatusBadge extends StatelessWidget {
       ),
       child: Text(
         status.label,
-        style: GoogleFonts.poppins(
+        style: GoogleFonts.inter(
           fontSize: 12,
           fontWeight: FontWeight.w600,
           color: status.color,
@@ -555,14 +546,14 @@ class _EmptySection extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(label,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
                   color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white)),
           const SizedBox(height: 4),
           Text(sub,
               style:
-                  GoogleFonts.poppins(fontSize: 13, color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white),
+                  GoogleFonts.inter(fontSize: 13, color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white),
               textAlign: TextAlign.center),
         ],
       ),
@@ -586,7 +577,7 @@ class _AddEntryButton extends StatelessWidget {
         icon: const Icon(Icons.add, size: 20),
         label: Text(
           'Add Entry',
-          style: GoogleFonts.poppins(fontSize: 16, fontWeight: FontWeight.w600),
+          style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.w600),
         ),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
