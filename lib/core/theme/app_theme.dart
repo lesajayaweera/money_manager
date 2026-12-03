@@ -104,8 +104,8 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.textOnPrimary,
+          backgroundColor: AppColors.textPrimary,
+          foregroundColor: Colors.white,
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
@@ -160,6 +160,11 @@ class AppTheme {
           fontSize: 14,
           color: AppColors.textSecondary,
         ),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.textPrimary,
+        foregroundColor: Colors.white,
+        shape: CircleBorder(),
       ),
       dividerTheme: const DividerThemeData(
         color: AppColors.lightDivider,
@@ -303,8 +308,8 @@ class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: Colors.white,
+          backgroundColor: AppColors.darkTextPrimary,
+          foregroundColor: const Color(0xFF121212),
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           shape: RoundedRectangleBorder(
@@ -359,6 +364,11 @@ class AppTheme {
           fontSize: 14,
           color: AppColors.darkTextSecondary,
         ),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.darkTextPrimary,
+        foregroundColor: Color(0xFF121212),
+        shape: CircleBorder(),
       ),
       dividerTheme: DividerThemeData(
         color: AppColors.darkDivider,

@@ -136,9 +136,8 @@ class _MonthlyPlanScreenState extends State<MonthlyPlanScreen> {
   Widget _buildFab() {
     return FloatingActionButton(
       onPressed: () => _openCreate(),
-      backgroundColor: AppColors.primary,
       elevation: 4,
-      child: const Icon(Icons.add_rounded, color: Colors.white, size: 28),
+      child: const Icon(Icons.add_rounded, size: 28),
     );
   }
 

@@ -109,8 +109,6 @@ class _OtnScreenState extends State<OtnScreen>
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       floatingActionButton: FloatingActionButton(
         onPressed: () => _openAdd(),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
         elevation: 6,
         shape: const CircleBorder(),
         child: const Icon(Icons.add_rounded, size: 28),

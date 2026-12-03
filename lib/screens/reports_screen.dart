@@ -19,7 +19,7 @@ import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../services/insights_service.dart';
 import 'budget_category_detail_screen.dart';
-import 'create_budget_screen.dart';
+import 'budget_setup_screen.dart';
 import 'month_comparison_screen.dart';
 import '../widgets/ui_kit.dart';
 
@@ -2253,7 +2253,7 @@ class _NoBudgetView extends StatelessWidget {
                 onPressed: () async {
                   final result = await Navigator.of(context).push<bool>(
                     MaterialPageRoute(
-                      builder: (_) => const CreateBudgetScreen(),
+                      builder: (_) => const BudgetSetupScreen(),
                     ),
                   );
                   if (result == true && context.mounted) {

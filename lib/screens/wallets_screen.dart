@@ -100,8 +100,6 @@ class _WalletsScreenState extends State<WalletsScreen>
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _openAddWallet,
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
         elevation: 4,
         child: const Icon(Icons.add, size: 28),
       ),

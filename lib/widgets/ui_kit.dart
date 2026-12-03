@@ -114,3 +114,164 @@ class IconTile extends StatelessWidget {
     );
   }
 }
+
+/// Round chevron back button used in app bars; null when there is nothing
+/// to go back to.
+Widget? roundBackButton(BuildContext context) {
+  if (!Navigator.of(context).canPop()) return null;
+  return IconButton(
+    style: AppUi.roundIconStyle(context),
+    icon: const Icon(Icons.chevron_left_rounded),
+    onPressed: () => Navigator.of(context).maybePop(),
+  );
+}
+
+/// Solid high-contrast pill button (dark on light, light on dark).
+class PillButton extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  final IconData? icon;
+  final bool expand;
+  const PillButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.icon,
+    this.expand = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final style = ElevatedButton.styleFrom(
+      backgroundColor: AppUi.textPrimary(context),
+      foregroundColor: AppUi.card(context),
+      elevation: 0,
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+    );
+    final text = Text(label,
+        style: GoogleFonts.inter(fontSize: 17, fontWeight: FontWeight.w600));
+    return SizedBox(
+      height: 56,
+      width: expand ? double.infinity : null,
+      child: icon == null
+          ? ElevatedButton(onPressed: onTap, style: style, child: text)
+          : ElevatedButton.icon(
+              onPressed: onTap,
+              style: style,
+              icon: Icon(icon, size: 20),
+              label: text,
+            ),
+    );
+  }
+}
+
+/// Small bordered card with a grey label over a bold value.
+class StatTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color? color;
+  const StatTile(
+      {super.key, required this.label, required this.value, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: AppUi.cardDecoration(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                  fontSize: 13, color: AppUi.textSecondary(context))),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: color ?? AppUi.textPrimary(context),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Friendly empty state: big emoji, title, grey explanation and one pill
+/// action, with an optional quiet secondary action.
+class EmptyHero extends StatelessWidget {
+  final String emoji;
+  final String title;
+  final String message;
+  final String actionLabel;
+  final VoidCallback onAction;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
+
+  const EmptyHero({
+    super.key,
+    required this.emoji,
+    required this.title,
+    required this.message,
+    required this.actionLabel,
+    required this.onAction,
+    this.secondaryLabel,
+    this.onSecondary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(emoji, style: const TextStyle(fontSize: 64)),
+        const SizedBox(height: 18),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.inter(
+            fontSize: 26,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.4,
+            color: AppUi.textPrimary(context),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: GoogleFonts.inter(
+            fontSize: 15,
+            height: 1.45,
+            color: AppUi.textSecondary(context),
+          ),
+        ),
+        const SizedBox(height: 26),
+        PillButton(label: actionLabel, onTap: onAction),
+        if (secondaryLabel != null) ...[
+          const SizedBox(height: 10),
+          TextButton(
+            onPressed: onSecondary,
+            child: Text(
+              secondaryLabel!,
+              style: GoogleFonts.inter(
+                fontSize: 15,
+                fontWeight: FontWeight.w500,
+                color: AppUi.textPrimary(context),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}

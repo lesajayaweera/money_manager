@@ -19,7 +19,7 @@ import '../providers/wallet_provider.dart';
 import '../widgets/sms_message_card.dart';
 import '../widgets/ui_kit.dart';
 import 'budgets_screen.dart';
-import 'create_budget_screen.dart';
+import 'budget_setup_screen.dart';
 import 'sms_review_inbox_screen.dart';
 import 'wallet_detail_screen.dart';
 import 'wallets_screen.dart';
@@ -474,7 +474,7 @@ class _BudgetCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppColors.cardRadius),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppColors.cardRadius),
-          onTap: () => open(const CreateBudgetScreen()),
+          onTap: () => open(const BudgetSetupScreen()),
           child: Container(
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(

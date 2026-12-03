@@ -179,15 +179,24 @@ class _TileGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GridView.count(
-      crossAxisCount: 2,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      childAspectRatio: 1.55,
-      children: tiles.map((t) => _TileCard(tile: t)).toList(),
-    );
+    // Tall enough for the icon plus a two-line label at the user's font size.
+    final labelHeight = MediaQuery.textScalerOf(context).scale(14.5) * 1.2 * 2;
+    return LayoutBuilder(builder: (context, constraints) {
+      final width = (constraints.maxWidth - 12) / 2;
+      final minHeight = 16 * 2 + 26 + 12 + labelHeight + 4;
+      return GridView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+          mainAxisExtent:
+              width / 1.55 > minHeight ? width / 1.55 : minHeight,
+        ),
+        children: tiles.map((t) => _TileCard(tile: t)).toList(),
+      );
+    });
   }
 }
 
