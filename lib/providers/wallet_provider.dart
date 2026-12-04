@@ -87,6 +87,9 @@ class WalletProvider extends ChangeNotifier {
     required DateTime date,
     String? note,
     String? smsBody,
+    // False when the "from" balance already reflects this money, e.g. a bank
+    // account whose balance comes from the same SMS.
+    bool adjustFrom = true,
   }) async {
     try {
       final transfer = WalletTransfer(
@@ -104,7 +107,7 @@ class WalletProvider extends ChangeNotifier {
       final list = List<WalletModel>.from(_wallets);
       final fromIdx = list.indexWhere((w) => w.id == fromId);
       final toIdx = list.indexWhere((w) => w.id == toId);
-      if (fromIdx != -1) {
+      if (fromIdx != -1 && adjustFrom) {
         list[fromIdx] = list[fromIdx].copyWith(
           balance: list[fromIdx].balance - amount,
         );

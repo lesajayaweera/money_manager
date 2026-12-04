@@ -37,6 +37,20 @@ class SmsParseResult {
 
   final SmsSkipReason? skipReason;
 
+  /// Last 4 digits of the account or card the message is about, when the
+  /// bank includes them (e.g. "1540***8254" → "8254").
+  final String? accountLast4;
+
+  /// Balance the bank reports after this transaction ("Avl Bal: ..."), when
+  /// present.
+  final double? availableBalance;
+
+  /// True when the message is about a credit card rather than an account.
+  final bool isCard;
+
+  /// When the message happened: the date in the text, else when received.
+  final DateTime? messageDate;
+
   const SmsParseResult._({
     required this.matched,
     this.bank = '',
@@ -50,6 +64,10 @@ class SmsParseResult {
     this.redactedBody = '',
     this.originalBody = '',
     this.skipReason,
+    this.accountLast4,
+    this.availableBalance,
+    this.isCard = false,
+    this.messageDate,
   });
 
   factory SmsParseResult.skipped(SmsSkipReason reason) => SmsParseResult._(
@@ -430,8 +448,60 @@ class SmsParser {
       dedupKey: dedupKey,
       redactedBody: redacted,
       originalBody: body,
+      accountLast4: extractAccountLast4(body),
+      availableBalance: extractAvailableBalance(body),
+      isCard: isCardMessage(body),
+      messageDate: parsed.date ?? receivedAt,
     );
   }
+
+  // ── Account details (read before redaction) ──────────────────────────────────
+
+  static final RegExp _maskedNumber =
+      RegExp(r'(?<![\w])\d{0,6}[*Xx#.]{2,}\d{3,4}(?![\w])');
+  static final RegExp _labelledNumber = RegExp(
+    r'(?:a/c|acc(?:ount)?|acct|card)\s*(?:no\.?|number|ending(?:\s+with)?)?\s*[:#\-]?\s*(\d{4,})',
+    caseSensitive: false,
+  );
+
+  /// Last 4 digits of the account or card in [body], or null when the bank
+  /// didn't include one. Masked forms like "1540***8254", "XXXX1234" and
+  /// "A/C 0012345678" are all understood.
+  static String? extractAccountLast4(String body) {
+    final masked = _maskedNumber.firstMatch(body);
+    if (masked != null) {
+      final digits = masked.group(0)!.replaceAll(RegExp(r'\D'), '');
+      // Use the digits after the mask, which are the last ones.
+      final tail = RegExp(r'\d+$').firstMatch(masked.group(0)!)?.group(0);
+      final last = tail ?? digits;
+      if (last.length >= 3) {
+        return last.length > 4 ? last.substring(last.length - 4) : last;
+      }
+    }
+    final labelled = _labelledNumber.firstMatch(body);
+    if (labelled != null) {
+      final d = labelled.group(1)!;
+      return d.substring(d.length - 4);
+    }
+    return null;
+  }
+
+  static final RegExp _balancePattern = RegExp(
+    r'(?:\bAv(?:ai)?l(?:able)?\.?\s*Bal(?:ance)?|\bAv\.\s*Bal|\bA/C\s*Bal(?:ance)?|\bBalance|\bBal)'
+    r'\.?\s*(?:is)?\s*[:\-]?\s*(?:LKR|Rs\.?)?\s*(-?[\d,]+(?:\.\d{1,2})?)',
+    caseSensitive: false,
+  );
+
+  /// Balance after the transaction as reported in [body], or null.
+  static double? extractAvailableBalance(String body) {
+    final m = _balancePattern.firstMatch(body);
+    if (m == null) return null;
+    return _parseAmount(m.group(1)!);
+  }
+
+  /// True when [body] is about a credit card.
+  static bool isCardMessage(String body) =>
+      RegExp(r'credit\s*card', caseSensitive: false).hasMatch(body);
 
   // ── Bank discovery ───────────────────────────────────────────────────────────
 

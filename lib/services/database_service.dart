@@ -13,7 +13,7 @@ class DatabaseService {
   DatabaseService._internal();
 
   static const String _dbName = 'money_manager.db';
-  static const int _dbVersion = 16;
+  static const int _dbVersion = 17;
   static const String _tableName = 'transactions';
   static const String _draftsTable = 'sms_drafts';
 
@@ -112,7 +112,10 @@ class DatabaseService {
         note TEXT,
         include_in_total INTEGER NOT NULL DEFAULT 1,
         status TEXT NOT NULL DEFAULT 'available',
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL,
+        bank TEXT,
+        account_last4 TEXT,
+        balance_updated_at TEXT
       )
     ''');
 
@@ -353,6 +356,20 @@ class DatabaseService {
         );
       } catch (_) {}
     }
+    if (oldVersion < 17) {
+      // Accounts created from bank SMS: which bank and account they track,
+      // and when the balance was last taken from a message.
+      for (final sql in [
+        'ALTER TABLE wallets ADD COLUMN bank TEXT',
+        'ALTER TABLE wallets ADD COLUMN account_last4 TEXT',
+        'ALTER TABLE wallets ADD COLUMN balance_updated_at TEXT',
+        'ALTER TABLE $_draftsTable ADD COLUMN account_last4 TEXT',
+      ]) {
+        try {
+          await db.execute(sql);
+        } catch (_) {}
+      }
+    }
   }
 
   Future<void> _createSmsDraftsTable(Database db) async {
@@ -369,6 +386,7 @@ class DatabaseService {
         draft_kind TEXT NOT NULL DEFAULT 'expense',
         category TEXT NOT NULL DEFAULT 'Other',
         wallet_name TEXT NOT NULL DEFAULT 'Cash',
+        account_last4 TEXT,
         transaction_date TEXT,
         status TEXT NOT NULL DEFAULT 'draft',
         dedup_key TEXT NOT NULL UNIQUE,

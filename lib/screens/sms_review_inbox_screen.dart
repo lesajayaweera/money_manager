@@ -81,7 +81,8 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
                           if (d.isWithdrawal) {
                             final wallets = walletProvider.wallets;
                             final from = SmsDraftProvider.bestBankWallet(
-                                wallets, d.bank);
+                                wallets, d.bank,
+                                last4: d.accountLast4);
                             final to = SmsDraftProvider.bestCashWallet(wallets);
                             if (from != null &&
                                 to != null &&
@@ -89,6 +90,7 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
                               await walletProvider.transferBetweenWallets(
                                 fromId: from.id!,
                                 toId: to.id!,
+                                adjustFrom: !from.tracksSms,
                                 amount: d.amount,
                                 date: d.transactionDate ?? DateTime.now(),
                                 note: SmsDraftProvider.describe(d),
@@ -413,7 +415,8 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
       final walletProvider = context.read<WalletProvider>();
       final wallets = walletProvider.wallets;
       final from = _walletById(wallets, _fromWalletId) ??
-          SmsDraftProvider.bestBankWallet(wallets, widget.draft.bank);
+          SmsDraftProvider.bestBankWallet(wallets, widget.draft.bank,
+              last4: widget.draft.accountLast4);
       final to = _walletById(wallets, _toWalletId) ??
           SmsDraftProvider.bestCashWallet(wallets);
       if (from == null || to == null || from.id == to.id) {
@@ -429,6 +432,7 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
       await walletProvider.transferBetweenWallets(
         fromId: from.id!,
         toId: to.id!,
+        adjustFrom: !from.tracksSms,
         amount: amount,
         date: _date ?? DateTime.now(),
         note: SmsDraftProvider.describe(updated),
@@ -471,7 +475,8 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
     final walletNames = walletNamesRaw.toSet().toList(); // deduplicate
     final isWithdrawal = _kind == DraftKind.withdrawal;
     final fromWallet = _walletById(wallets, _fromWalletId) ??
-        SmsDraftProvider.bestBankWallet(wallets, widget.draft.bank);
+        SmsDraftProvider.bestBankWallet(wallets, widget.draft.bank,
+              last4: widget.draft.accountLast4);
     final toWallet = _walletById(wallets, _toWalletId) ??
         SmsDraftProvider.bestCashWallet(wallets);
 

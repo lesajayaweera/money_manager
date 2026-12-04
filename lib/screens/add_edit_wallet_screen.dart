@@ -94,6 +94,10 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
         includeInTotal: _includeInTotal,
         status: _selectedStatus,
         createdAt: widget.wallet?.createdAt ?? now,
+        // Keep the SMS link so captured messages still find this account.
+        bank: widget.wallet?.bank,
+        accountLast4: widget.wallet?.accountLast4,
+        balanceUpdatedAt: widget.wallet?.balanceUpdatedAt,
       );
 
       final provider = context.read<WalletProvider>();

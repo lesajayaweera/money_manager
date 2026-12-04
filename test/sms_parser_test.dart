@@ -243,4 +243,59 @@ Hotline:94112462462''';
       expect(fromQueue.dedupKey, fromInbox.dedupKey);
     });
   });
+
+  group('Account details for auto-created accounts', () {
+    test('reads last 4 digits and balance from an HNB alert', () {
+      final r = SmsParser.parse(
+        sender: 'HNB',
+        body: hnbAlert,
+        receivedAt: DateTime(2026, 9, 12, 10, 6),
+      );
+      expect(r.matched, isTrue);
+      expect(r.accountLast4, '8254');
+      expect(r.availableBalance, 19018.97);
+      expect(r.isCard, isFalse);
+    });
+
+    test('reads last 4 digits and balance from an HNB ATM receipt', () {
+      final r = SmsParser.parse(
+        sender: 'HNB',
+        body: hnbReceipt,
+        receivedAt: DateTime(2026, 9, 9, 13, 11),
+      );
+      expect(r.accountLast4, '8254');
+      expect(r.availableBalance, 19398.97);
+      expect(r.messageDate, DateTime(2026, 9, 9, 13, 11));
+    });
+
+    test('understands XXXX-masked numbers and Avl Bal with LKR first', () {
+      const body = 'Your A/C XXXX1234 debited by LKR 610.00 on 09/09/26 '
+          'at KEELLS. Avl Bal: LKR 12,345.67';
+      expect(SmsParser.extractAccountLast4(body), '1234');
+      expect(SmsParser.extractAvailableBalance(body), 12345.67);
+    });
+
+    test('returns null when the message has no account or balance', () {
+      const body = 'PABC Alert: LKR 660.00 has been debited from your '
+          'account. Merchant: ABC. Date: 09-Sep-2026';
+      expect(SmsParser.extractAccountLast4(body), isNull);
+      expect(SmsParser.extractAvailableBalance(body), isNull);
+    });
+
+    test('does not mistake dates or amounts for an account number', () {
+      expect(SmsParser.extractAccountLast4('Paid 1,500.00 on 09.09.26'),
+          isNull);
+    });
+
+    test('spots credit card messages', () {
+      expect(
+          SmsParser.isCardMessage(
+              'Your Credit Card ending 4321 was used for LKR 500.00'),
+          isTrue);
+      expect(
+          SmsParser.extractAccountLast4(
+              'Your Credit Card ending 4321 was used for LKR 500.00'),
+          '4321');
+    });
+  });
 }

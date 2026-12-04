@@ -83,7 +83,11 @@ class MoneyManagerApp extends StatelessWidget {
           create: (_) => OtnProvider()..load(),
         ),
         ChangeNotifierProvider(
-          create: (_) => SmsDraftProvider()..load(),
+          create: (context) => SmsDraftProvider()
+            // New or updated bank accounts from SMS show up in Accounts.
+            ..onAccountsChanged =
+                (() => context.read<WalletProvider>().loadWallets())
+            ..load(),
         ),
       ],
       child: Consumer<SettingsProvider>(

@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../models/lend_borrow_model.dart';
 import '../models/transaction_model.dart';
-import '../models/wallet_model.dart';
 import '../services/database_service.dart';
 
 class LendBorrowProvider extends ChangeNotifier {
@@ -272,17 +271,8 @@ class LendBorrowProvider extends ChangeNotifier {
     final matches = wallets.where((w) => w.name == walletName).toList();
     if (matches.isEmpty) return;
     final w = matches.first;
-    final updated = WalletModel(
-      id: w.id,
-      name: w.name,
-      type: w.type,
+    final updated = w.copyWith(
       balance: deduct ? w.balance - amount : w.balance + amount,
-      iconCodePoint: w.iconCodePoint,
-      colorValue: w.colorValue,
-      note: w.note,
-      includeInTotal: w.includeInTotal,
-      status: w.status,
-      createdAt: w.createdAt,
     );
     await _db.updateWallet(updated);
   }

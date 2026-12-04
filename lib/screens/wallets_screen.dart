@@ -366,6 +366,16 @@ class _WalletTile extends StatelessWidget {
                           Colors.white,
                     ),
                   ),
+                  if (wallet.bankLabel != null)
+                    Text(
+                      wallet.bankLabel!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        color: AppUi.textSecondary(context),
+                      ),
+                    ),
                   const SizedBox(height: 3),
                   Text(
                     wallet.status == WalletStatus.installment

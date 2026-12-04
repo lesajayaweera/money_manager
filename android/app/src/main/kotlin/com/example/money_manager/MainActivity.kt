@@ -46,12 +46,12 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "scanInboxSince" -> {
-                        val since = call.argument<Long>("since") ?: 0L
+                        val since = (call.argument<Number>("since"))?.toLong() ?: 0L
                         result.success(scanInboxSince(since))
                     }
                     "discoverSenders" -> result.success(discoverSenders())
                     "getRecentMessages" -> {
-                        val since = call.argument<Long>("since") ?: 0L
+                        val since = (call.argument<Number>("since"))?.toLong() ?: 0L
                         val limit = call.argument<Int>("limit") ?: 200
                         result.success(getRecentMessages(since, limit))
                     }

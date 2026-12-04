@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -267,7 +268,9 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          _wallet.type.displayName,
+                          _wallet.bankLabel != null
+                              ? 'Ending with ${_wallet.bankLabel}'
+                              : _wallet.type.displayName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
@@ -304,6 +307,27 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                 ],
               ),
             ),
+            if (_wallet.balanceUpdatedAt != null) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(Icons.sms_outlined,
+                      size: 16,
+                      color: Theme.of(context).textTheme.bodySmall?.color),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Balance from bank SMS · updated '
+                      '${DateFormat('d MMM, h:mm a').format(_wallet.balanceUpdatedAt!)}',
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        color: Theme.of(context).textTheme.bodySmall?.color,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 16),
 
             // ── Stats Row ───────────────────────────────────────────────

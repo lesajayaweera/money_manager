@@ -8,6 +8,7 @@ import '../models/transaction_model.dart';
 import '../models/wallet_model.dart';
 import '../services/database_service.dart';
 import '../services/sms_capture_service.dart';
+import '../services/sms_account_service.dart';
 import '../services/sms_parser.dart';
 
 /// Manages SMS-captured drafts: the review inbox, capture settings, and the
@@ -183,8 +184,38 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  /// Called when capturing created or updated an account, so the wallet
+  /// list can reload.
+  VoidCallback? onAccountsChanged;
+  Timer? _accountsTimer;
+
+  /// Batches account changes from a history import into one reload.
+  void _accountsChanged() {
+    _accountsTimer?.cancel();
+    _accountsTimer = Timer(const Duration(milliseconds: 400), () {
+      onAccountsChanged?.call();
+    });
+  }
+
   Future<int> _insertIfNew(SmsParseResult result,
       {required String sender}) async {
+    // Find or create the bank account this message is about and keep its
+    // balance in step with the bank's.
+    String walletName = 'Cash';
+    try {
+      final link = await SmsAccountService.linkAccount(
+        bank: result.bank,
+        last4: result.accountLast4,
+        balance: result.availableBalance,
+        at: result.messageDate,
+        isCard: result.isCard,
+      );
+      if (link.wallet != null) walletName = link.wallet!.name;
+      if (link.changed) _accountsChanged();
+    } catch (_) {
+      // Account linking is a convenience; never block capturing.
+    }
+
     final draft = SmsDraftModel(
       sender: sender,
       bank: result.bank,
@@ -195,6 +226,8 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
       txType: result.type,
       kind: result.kind,
       category: result.category,
+      walletName: walletName,
+      accountLast4: result.accountLast4,
       transactionDate: result.transactionDate,
       dedupKey: result.dedupKey,
     );
@@ -214,7 +247,9 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
   Future<void> detectBanks({bool force = false}) async {
     if (_detecting) return;
     final prefs = await SharedPreferences.getInstance();
-    if (!force) {
+    // The detected list lives in memory only, so after a restart detect
+    // again straight away instead of hiding the banks card for 5 minutes.
+    if (!force && _detectedBanks.isNotEmpty) {
       final last = prefs.getInt(_lastDetectKey) ?? 0;
       final elapsed = DateTime.now().millisecondsSinceEpoch - last;
       if (elapsed >= 0 && elapsed < detectionInterval.inMilliseconds) return;
@@ -331,6 +366,7 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _accountsTimer?.cancel();
     _stopDrainTimer();
     _historyProgressCtrl.close();
     if (_observing) {
@@ -572,7 +608,21 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   /// Best-guess wallet whose name matches a bank (used to prefill wallet
   /// pickers; the user confirms before saving).
-  static WalletModel? bestBankWallet(List<WalletModel> wallets, String bank) {
+  static WalletModel? bestBankWallet(List<WalletModel> wallets, String bank,
+      {String? last4}) {
+    // The account linked to this exact bank account wins.
+    if (bank.isNotEmpty) {
+      final norm = bank.toLowerCase().trim();
+      final linked = wallets
+          .where((w) => (w.bank ?? '').toLowerCase().trim() == norm)
+          .toList();
+      if (last4 != null && last4.isNotEmpty) {
+        for (final w in linked) {
+          if (w.accountLast4 == last4) return w;
+        }
+      }
+      if (linked.length == 1) return linked.first;
+    }
     if (bank.isNotEmpty) {
       final norm = bank.toLowerCase().trim();
       for (final w in wallets) {

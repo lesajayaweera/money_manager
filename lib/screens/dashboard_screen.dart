@@ -350,7 +350,7 @@ class _AccountCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          wallet.type.displayName,
+                          wallet.bankLabel ?? wallet.type.displayName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
@@ -1243,7 +1243,8 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
     if (_kind == DraftKind.withdrawal) {
       final wallets = walletProvider.wallets;
       final from = _walletById(wallets, _fromWalletId) ??
-          SmsDraftProvider.bestBankWallet(wallets, widget.draft.bank);
+          SmsDraftProvider.bestBankWallet(wallets, widget.draft.bank,
+              last4: widget.draft.accountLast4);
       final to = _walletById(wallets, _toWalletId) ??
           SmsDraftProvider.bestCashWallet(wallets);
       if (from == null || to == null || from.id == to.id) {
@@ -1259,6 +1260,7 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
       await walletProvider.transferBetweenWallets(
         fromId: from.id!,
         toId: to.id!,
+        adjustFrom: !from.tracksSms,
         amount: amount,
         date: _date ?? DateTime.now(),
         note: SmsDraftProvider.describe(updated),
@@ -1312,7 +1314,8 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
     final walletNames = walletNamesRaw.toSet().toList(); // deduplicate
     final isWithdrawal = _kind == DraftKind.withdrawal;
     final fromWallet = _walletById(wallets, _fromWalletId) ??
-        SmsDraftProvider.bestBankWallet(wallets, widget.draft.bank);
+        SmsDraftProvider.bestBankWallet(wallets, widget.draft.bank,
+              last4: widget.draft.accountLast4);
     final toWallet = _walletById(wallets, _toWalletId) ??
         SmsDraftProvider.bestCashWallet(wallets);
 

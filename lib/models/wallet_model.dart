@@ -202,6 +202,16 @@ class WalletModel {
   final WalletStatus status;
   final DateTime createdAt;
 
+  /// Bank this account was created for from SMS (e.g. 'HNB'), if any.
+  final String? bank;
+
+  /// Last 4 digits of the bank account or card this wallet tracks.
+  final String? accountLast4;
+
+  /// When the balance was last set from a bank SMS. Null for wallets whose
+  /// balance is only kept by hand.
+  final DateTime? balanceUpdatedAt;
+
   const WalletModel({
     this.id,
     required this.name,
@@ -213,7 +223,23 @@ class WalletModel {
     this.includeInTotal = true,
     this.status = WalletStatus.available,
     required this.createdAt,
+    this.bank,
+    this.accountLast4,
+    this.balanceUpdatedAt,
   });
+
+  /// True when the balance follows the bank's SMS.
+  bool get tracksSms => balanceUpdatedAt != null;
+
+  /// "HNB · ••8254" style label for accounts linked to a bank, else null.
+  String? get bankLabel {
+    final b = bank?.trim() ?? '';
+    final l = accountLast4?.trim() ?? '';
+    if (b.isEmpty && l.isEmpty) return null;
+    if (l.isEmpty) return b;
+    if (b.isEmpty) return '••$l';
+    return '$b · ••$l';
+  }
 
   IconData get icon => WalletIconHelper.fromCodePoint(iconCodePoint);
   Color get color => Color(colorValue);
@@ -239,6 +265,9 @@ class WalletModel {
       'include_in_total': includeInTotal ? 1 : 0,
       'status': status.dbName,
       'created_at': createdAt.toIso8601String(),
+      'bank': bank,
+      'account_last4': accountLast4,
+      'balance_updated_at': balanceUpdatedAt?.toIso8601String(),
     };
   }
 
@@ -254,6 +283,11 @@ class WalletModel {
       includeInTotal: (map['include_in_total'] as int) == 1,
       status: WalletStatusExtension.fromDb(map['status'] as String),
       createdAt: DateTime.parse(map['created_at'] as String),
+      bank: map['bank'] as String?,
+      accountLast4: map['account_last4'] as String?,
+      balanceUpdatedAt: map['balance_updated_at'] == null
+          ? null
+          : DateTime.tryParse(map['balance_updated_at'] as String),
     );
   }
 
@@ -268,6 +302,9 @@ class WalletModel {
     bool? includeInTotal,
     WalletStatus? status,
     DateTime? createdAt,
+    String? bank,
+    String? accountLast4,
+    DateTime? balanceUpdatedAt,
   }) {
     return WalletModel(
       id: id ?? this.id,
@@ -280,6 +317,9 @@ class WalletModel {
       includeInTotal: includeInTotal ?? this.includeInTotal,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
+      bank: bank ?? this.bank,
+      accountLast4: accountLast4 ?? this.accountLast4,
+      balanceUpdatedAt: balanceUpdatedAt ?? this.balanceUpdatedAt,
     );
   }
 }

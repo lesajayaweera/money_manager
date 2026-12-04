@@ -19,6 +19,9 @@ class SmsDraftModel {
   final DraftKind kind;
   final String category;
   final String walletName;
+
+  /// Last 4 digits of the bank account/card in the message, if any.
+  final String? accountLast4;
   final DateTime? transactionDate;
   final SmsDraftStatus status;
   final String dedupKey;
@@ -36,6 +39,7 @@ class SmsDraftModel {
     this.kind = DraftKind.expense,
     required this.category,
     this.walletName = 'Cash',
+    this.accountLast4,
     this.transactionDate,
     this.status = SmsDraftStatus.draft,
     required this.dedupKey,
@@ -57,6 +61,7 @@ class SmsDraftModel {
     DraftKind? kind,
     String? category,
     String? walletName,
+    String? accountLast4,
     DateTime? transactionDate,
     SmsDraftStatus? status,
     String? dedupKey,
@@ -74,6 +79,7 @@ class SmsDraftModel {
       kind: kind ?? this.kind,
       category: category ?? this.category,
       walletName: walletName ?? this.walletName,
+      accountLast4: accountLast4 ?? this.accountLast4,
       transactionDate: transactionDate ?? this.transactionDate,
       status: status ?? this.status,
       dedupKey: dedupKey ?? this.dedupKey,
@@ -94,6 +100,7 @@ class SmsDraftModel {
       'draft_kind': kind.name,
       'category': category,
       'wallet_name': walletName,
+      'account_last4': accountLast4,
       'transaction_date': transactionDate?.toIso8601String(),
       'status': status.name,
       'dedup_key': dedupKey,
@@ -121,6 +128,7 @@ class SmsDraftModel {
       ),
       category: map['category'] as String? ?? 'Other',
       walletName: map['wallet_name'] as String? ?? 'Cash',
+      accountLast4: map['account_last4'] as String?,
       transactionDate: map['transaction_date'] == null
           ? null
           : DateTime.tryParse(map['transaction_date'] as String),
