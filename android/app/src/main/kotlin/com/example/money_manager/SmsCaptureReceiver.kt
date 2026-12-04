@@ -34,15 +34,22 @@ class SmsCaptureReceiver : BroadcastReceiver() {
         Thread {
             try {
                 val messages = Telephony.Sms.Intents.getMessagesFromIntent(intent)
+                // A long SMS arrives as several parts; join them per sender so
+                // the app sees the whole message once, as the inbox stores it.
+                val joined = LinkedHashMap<String, Pair<StringBuilder, Long>>()
                 for (message in messages) {
                     val sender =
                         message.displayOriginatingAddress ?: message.originatingAddress ?: ""
+                    val part = joined.getOrPut(sender) {
+                        Pair(StringBuilder(), message.timestampMillis)
+                    }
+                    part.first.append(message.messageBody ?: "")
+                }
+                for ((sender, part) in joined) {
                     if (!matchesWhitelist(sender, whitelist)) continue
-                    // Use the message's own timestamp so the queue entry and the
-                    // inbox catch-up scan produce identical dedup keys.
-                    appendCapture(
-                        prefs, sender, message.messageBody ?: "", message.timestampMillis
-                    )
+                    // The message's own (sent) timestamp, which the inbox scan
+                    // also reports, so both give the same dedup key.
+                    appendCapture(prefs, sender, part.first.toString(), part.second)
                 }
             } catch (t: Throwable) {
                 Log.w(TAG, "SMS capture failed", t)
@@ -63,7 +70,9 @@ class SmsCaptureReceiver : BroadcastReceiver() {
 
     private fun appendCapture(
         prefs: SharedPreferences, sender: String, body: String, timestampMillis: Long
-    ) {
+    ) = synchronized(QUEUE_LOCK) {
+        // Two SMS arriving together are handled on two threads; the lock
+        // keeps one from overwriting the other's queue entry.
         val raw = prefs.getString(KEY_PENDING, null)
         val array = if (raw.isNullOrBlank()) JSONArray() else JSONArray(raw)
         val entry = JSONObject()
@@ -74,7 +83,7 @@ class SmsCaptureReceiver : BroadcastReceiver() {
         while (array.length() > MAX_PENDING) {
             array.remove(0)
         }
-        prefs.edit().putString(KEY_PENDING, array.toString()).apply()
+        prefs.edit().putString(KEY_PENDING, array.toString()).commit()
     }
 
     companion object {
@@ -84,6 +93,9 @@ class SmsCaptureReceiver : BroadcastReceiver() {
         const val KEY_WHITELIST = "sender_whitelist"
         const val KEY_PENDING = "pending_captures"
         private const val MAX_PENDING = 500
+
+        /** Guards every read-modify-write of the pending queue. */
+        val QUEUE_LOCK = Any()
 
         fun prefs(context: Context): SharedPreferences =
             context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

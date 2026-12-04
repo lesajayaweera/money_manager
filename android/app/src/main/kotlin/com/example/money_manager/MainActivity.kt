@@ -42,7 +42,7 @@ class MainActivity : FlutterActivity() {
                     }
                     "getPendingCaptures" -> result.success(getPendingCaptures())
                     "clearPendingCaptures" -> {
-                        smsPrefs().edit().remove(SmsCaptureReceiver.KEY_PENDING).apply()
+                        clearReadCaptures()
                         result.success(true)
                     }
                     "scanInboxSince" -> {
@@ -100,26 +100,52 @@ class MainActivity : FlutterActivity() {
         )
     }
 
-    private fun getPendingCaptures(): List<Map<String, Any>> {
-        val raw = smsPrefs().getString(SmsCaptureReceiver.KEY_PENDING, null)
-        val list = mutableListOf<Map<String, Any>>()
-        if (raw.isNullOrBlank()) return list
-        try {
-            val array = JSONArray(raw)
-            for (i in 0 until array.length()) {
-                val obj = array.getJSONObject(i)
-                list.add(
-                    mapOf(
-                        "sender" to obj.optString("sender", ""),
-                        "body" to obj.optString("body", ""),
-                        "date" to obj.optLong("date", 0L),
-                    ),
-                )
-            }
+    /** How many queue entries the app last read, so clearing removes only
+     *  those and not an SMS that arrived in between. */
+    private var readCaptureCount = 0
+
+    private fun clearReadCaptures() = synchronized(SmsCaptureReceiver.QUEUE_LOCK) {
+        val prefs = smsPrefs()
+        val raw = prefs.getString(SmsCaptureReceiver.KEY_PENDING, null)
+        val array = try {
+            if (raw.isNullOrBlank()) JSONArray() else JSONArray(raw)
         } catch (_: Throwable) {
-            // Corrupt queue — ignore and let the caller retry.
+            JSONArray()
         }
-        return list
+        val rest = JSONArray()
+        for (i in readCaptureCount until array.length()) rest.put(array.get(i))
+        readCaptureCount = 0
+        if (rest.length() == 0) {
+            prefs.edit().remove(SmsCaptureReceiver.KEY_PENDING).commit()
+        } else {
+            prefs.edit().putString(SmsCaptureReceiver.KEY_PENDING, rest.toString()).commit()
+        }
+    }
+
+    private fun getPendingCaptures(): List<Map<String, Any>> {
+        synchronized(SmsCaptureReceiver.QUEUE_LOCK) {
+            val raw = smsPrefs().getString(SmsCaptureReceiver.KEY_PENDING, null)
+            val list = mutableListOf<Map<String, Any>>()
+            readCaptureCount = 0
+            if (raw.isNullOrBlank()) return list
+            try {
+                val array = JSONArray(raw)
+                for (i in 0 until array.length()) {
+                    val obj = array.getJSONObject(i)
+                    list.add(
+                        mapOf(
+                            "sender" to obj.optString("sender", ""),
+                            "body" to obj.optString("body", ""),
+                            "date" to obj.optLong("date", 0L),
+                        ),
+                    )
+                }
+                readCaptureCount = array.length()
+            } catch (_: Throwable) {
+                // Corrupt queue — ignore and let the caller retry.
+            }
+            return list
+        }
     }
 
     private fun scanInboxSince(since: Long): List<Map<String, Any>> {
@@ -135,6 +161,7 @@ class MainActivity : FlutterActivity() {
                 Telephony.Sms.ADDRESS,
                 Telephony.Sms.BODY,
                 Telephony.Sms.DATE,
+                Telephony.Sms.DATE_SENT,
             )
             val cursor: Cursor? = contentResolver.query(
                 uri,
@@ -150,9 +177,15 @@ class MainActivity : FlutterActivity() {
                     if (!matchesWhitelist(address, whitelist)) continue
                     val id = c.getLong(c.getColumnIndexOrThrow(Telephony.Sms._ID))
                     val body = c.getString(c.getColumnIndexOrThrow(Telephony.Sms.BODY)) ?: ""
-                    val date = c.getLong(c.getColumnIndexOrThrow(Telephony.Sms.DATE))
+                    val received = c.getLong(c.getColumnIndexOrThrow(Telephony.Sms.DATE))
                     list.add(
-                        mapOf("id" to id, "sender" to address, "body" to body, "date" to date),
+                        mapOf(
+                            "id" to id,
+                            "sender" to address,
+                            "body" to body,
+                            "date" to sentOr(c, received),
+                            "receivedDate" to received,
+                        ),
                     )
                 }
             }
@@ -160,6 +193,13 @@ class MainActivity : FlutterActivity() {
             // READ_SMS missing or content provider unavailable — return empty.
         }
         return list
+    }
+
+    /** When the bank sent the message (the same time the live receiver
+     *  sees), else [received] when the inbox doesn't have it. */
+    private fun sentOr(c: Cursor, received: Long): Long {
+        val sent = c.getLong(c.getColumnIndexOrThrow(Telephony.Sms.DATE_SENT))
+        return if (sent > 0) sent else received
     }
 
     private fun discoverSenders(): List<Map<String, Any>> {
@@ -211,6 +251,7 @@ class MainActivity : FlutterActivity() {
                 Telephony.Sms.ADDRESS,
                 Telephony.Sms.BODY,
                 Telephony.Sms.DATE,
+                Telephony.Sms.DATE_SENT,
             )
             val cursor: Cursor? = contentResolver.query(
                 uri,
@@ -224,8 +265,15 @@ class MainActivity : FlutterActivity() {
                     val address =
                         c.getString(c.getColumnIndexOrThrow(Telephony.Sms.ADDRESS)) ?: ""
                     val body = c.getString(c.getColumnIndexOrThrow(Telephony.Sms.BODY)) ?: ""
-                    val date = c.getLong(c.getColumnIndexOrThrow(Telephony.Sms.DATE))
-                    list.add(mapOf("sender" to address, "body" to body, "date" to date))
+                    val received = c.getLong(c.getColumnIndexOrThrow(Telephony.Sms.DATE))
+                    list.add(
+                        mapOf(
+                            "sender" to address,
+                            "body" to body,
+                            "date" to sentOr(c, received),
+                            "receivedDate" to received,
+                        ),
+                    )
                 }
             }
         } catch (_: Throwable) {

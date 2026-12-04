@@ -1010,6 +1010,30 @@ class DatabaseService {
         where: 'id = ?', whereArgs: [draft.id]);
   }
 
+  /// The original SMS body of the draft with [dedupKey], '' when it was
+  /// saved without one, or null when there is no such draft.
+  Future<String?> getSmsDraftOriginalBody(String dedupKey) async {
+    final db = await database;
+    final rows = await db.query(_draftsTable,
+        columns: ['original_body'],
+        where: 'dedup_key = ?',
+        whereArgs: [dedupKey],
+        limit: 1);
+    if (rows.isEmpty) return null;
+    return rows.first['original_body'] as String? ?? '';
+  }
+
+  /// Gives a draft saved without a date the message's date.
+  Future<void> backfillDraftDate(String dedupKey, DateTime date) async {
+    final db = await database;
+    await db.update(
+      _draftsTable,
+      {'transaction_date': date.toIso8601String()},
+      where: 'dedup_key = ? AND transaction_date IS NULL',
+      whereArgs: [dedupKey],
+    );
+  }
+
   /// Fills in the original SMS body for an existing draft captured before
   /// original bodies were stored. Does nothing when already populated.
   Future<void> backfillOriginalBody(

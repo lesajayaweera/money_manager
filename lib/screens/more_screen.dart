@@ -139,12 +139,9 @@ class MoreScreen extends StatelessWidget {
               _Tile(
                 Icons.sms_rounded,
                 'Auto Capture',
-                () => _open(
-                  context,
-                  pendingSms > 0
-                      ? const SmsReviewInboxScreen()
-                      : const SmsCaptureScreen(),
-                ),
+                // Always the capture settings (scan history, banks); the
+                // status pill above opens the drafts to review.
+                () => _open(context, const SmsCaptureScreen()),
                 badge: pendingSms,
               ),
               _Tile(Icons.settings_rounded, 'Settings',

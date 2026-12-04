@@ -132,7 +132,8 @@ Hotline:94112462462''';
       expect(result.category, 'Shopping');
       expect(result.title, 'LITTLE LION ASSOCIATES PV');
       expect(result.transactionDate, DateTime(2026, 9, 12, 10, 6));
-      expect(result.dedupKey, 'HNB:HNB:202609121006:380.00');
+      expect(result.dedupKey, startsWith('HNB:HNB:202609121006:380.00:'));
+      expect(result.legacyDedupKeys, ['HNB:HNB:202609121006:380.00']);
     });
 
     test('redacts debit account and balance', () {
@@ -351,6 +352,135 @@ Hotline:94112462462''';
         body: '123456 is your OTP for transaction of LKR 998.00 on your '
             'card ending 2750. Valid for 1 minute.',
         receivedAt: DateTime(2026, 12, 2),
+      );
+      expect(r.matched, isFalse);
+    });
+  });
+
+
+  group('Duplicates and missed messages', () {
+    String hnbDebit(String bal) =>
+        'LKR 873.33 debited to Ac No:12345XXXXX68 on 03/12/26 19:37:33 '
+        'Reason:JustPay/KOKO Bal:LKR $bal Protect from scams *DO NOT SHARE '
+        'ACCOUNT DETAILS /OTP* Hotline 0112462462';
+
+    test('two payments of the same amount in the same minute stay apart', () {
+      final at = DateTime(2026, 12, 3, 19, 38);
+      final a = SmsParser.parse(
+          sender: 'HNB', body: hnbDebit('997.98'), receivedAt: at);
+      final b = SmsParser.parse(
+          sender: 'HNB', body: hnbDebit('124.65'), receivedAt: at);
+      expect(a.matched && b.matched, isTrue);
+      expect(a.amount, b.amount);
+      expect(a.dedupKey, isNot(b.dedupKey));
+    });
+
+    test('the same message read twice keeps one key', () {
+      final live = SmsParser.parse(
+          sender: 'HNB',
+          body: hnbDebit('997.98'),
+          receivedAt: DateTime(2026, 12, 3, 19, 38));
+      final scanned = SmsParser.parse(
+          sender: 'HNB',
+          body: '${hnbDebit('997.98')}  \n',
+          receivedAt: DateTime(2026, 12, 3, 19, 38, 40));
+      expect(live.dedupKey, scanned.dedupKey);
+    });
+
+    test('keeps the old key so earlier drafts are recognised', () {
+      final r = SmsParser.parse(
+          sender: 'HNB',
+          body: hnbDebit('997.98'),
+          receivedAt: DateTime(2026, 12, 3, 19, 38));
+      expect(r.legacyDedupKeys, ['HNB:HNB:202612031937:873.33']);
+      expect(r.dedupKey, startsWith('HNB:HNB:202612031937:873.33:'));
+    });
+
+    test('a part of a long message is the same message', () {
+      final whole = hnbDebit('997.98');
+      expect(SmsParser.sameMessage(whole.substring(0, 80), whole), isTrue);
+      expect(SmsParser.sameMessage(hnbDebit('124.65'), whole), isFalse);
+    });
+
+    test('skips payments that did not go through', () {
+      final r = SmsParser.parse(
+        sender: 'COMBANK',
+        body: 'Your Reference-1234567-for the amount Rs. 2,004.00-Sufficient '
+            'funds are not available for payment, Please fund your account.',
+        receivedAt: DateTime(2026, 11, 20),
+      );
+      expect(r.matched, isFalse);
+      expect(r.skipReason, SmsSkipReason.notTransaction);
+    });
+
+    test('keeps reversals of failed payments', () {
+      final r = SmsParser.parse(
+        sender: 'HNB',
+        body: 'LKR 500.00 credited to Ac No:12345XXXXX68 on 03/12/26 '
+            '10:00:00 Reason:REVERSAL OF FAILED TXN Bal:LKR 600.00',
+        receivedAt: DateTime(2026, 12, 3, 10),
+      );
+      expect(r.matched, isTrue);
+      expect(r.type, TransactionType.income);
+    });
+
+    test('reads HNB money received despite the OTP warning', () {
+      final r = SmsParser.parse(
+        sender: 'HNB',
+        body: 'You received LKR 3,000 from A B PERERA\n'
+            'OTP අංකය කිසිවෙකුටවත් ලබා නොදෙන්න.',
+        receivedAt: DateTime(2026, 11, 30, 9),
+      );
+      expect(r.matched, isTrue);
+      expect(r.amount, 3000.0);
+      expect(r.type, TransactionType.income);
+      expect(r.title, 'A B Perera');
+    });
+
+    test('reads Dialog Finance transfers and interest', () {
+      final debit = SmsParser.parse(
+        sender: 'DF-Alert',
+        body: 'Fund Transfer Debit (FTSTOCKS_SAMPLE BROKERS PVT LIMITED_123) '
+            'of LKR 2,350.00 was performed on your account no 001XXXXXX786. '
+            'Account Balance - Rs. 0.00',
+        receivedAt: DateTime(2026, 11, 10),
+      );
+      expect(debit.matched, isTrue);
+      expect(debit.bank, 'Dialog Finance');
+      expect(debit.amount, 2350.0);
+      expect(debit.type, TransactionType.expense);
+      expect(debit.title, 'Sample Brokers Pvt Limited');
+      expect(debit.accountLast4, '786');
+      expect(debit.availableBalance, 0.0);
+
+      final credit = SmsParser.parse(
+        sender: 'DF-Alert',
+        body: 'Fund Transfer Credit (TOPUP_Sample Bank PLC_Savings top-up) of '
+            'LKR 2,000.00 was performed on your account no 001XXXXXX786. '
+            'Account Balance - Rs. 2,350.00',
+        receivedAt: DateTime(2026, 11, 10),
+      );
+      expect(credit.type, TransactionType.income);
+      expect(credit.availableBalance, 2350.0);
+
+      final interest = SmsParser.parse(
+        sender: 'DF-Alert',
+        body: 'Dear Customer, LKR 0.39 Savings Interest was credited to your '
+            'savings account no 001XXXXXX786 - Dialog Finance. Account '
+            'Balance - Rs. 0.39',
+        receivedAt: DateTime(2026, 11, 1),
+      );
+      expect(interest.matched, isTrue);
+      expect(interest.title, 'Savings Interest');
+      expect(interest.kind, DraftKind.income);
+    });
+
+    test('still skips Dialog Finance OTPs', () {
+      final r = SmsParser.parse(
+        sender: 'DF-Alert',
+        body: 'Please use OTP 482913 to verify your transaction. Please do '
+            'not share the OTP with others.',
+        receivedAt: DateTime(2026, 11, 10),
       );
       expect(r.matched, isFalse);
     });

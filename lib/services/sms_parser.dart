@@ -29,6 +29,10 @@ class SmsParseResult {
   /// so the same message never becomes two drafts.
   final String dedupKey;
 
+  /// Keys this message would have had before keys included the message
+  /// text. Used to recognise drafts saved by older versions.
+  final List<String> legacyDedupKeys;
+
   /// Privacy-cleaned body (account/card/balance/phone digits stripped).
   final String redactedBody;
 
@@ -61,6 +65,7 @@ class SmsParseResult {
     this.category = 'Other',
     this.transactionDate,
     this.dedupKey = '',
+    this.legacyDedupKeys = const [],
     this.redactedBody = '',
     this.originalBody = '',
     this.skipReason,
@@ -146,6 +151,11 @@ class SmsParser {
           name: 'HNB SMS ALERT',
           header: RegExp(r'HNB\s+SMS\s+ALERT', caseSensitive: false),
           extract: _extractHnbAlert,
+        ),
+        BankSmsFormat(
+          name: 'HNB money received',
+          header: RegExp(r'You\s+received\s+LKR', caseSensitive: false),
+          extract: _extractHnbReceived,
         ),
         BankSmsFormat(
           name: 'HNB account debit/credit',
@@ -306,6 +316,23 @@ class SmsParser {
         ),
       ],
     ),
+
+    // ── Dialog Finance (savings accounts) ─────────────────────────────────────
+    BankParserConfig(
+      bank: 'Dialog Finance',
+      senderIds: ['DF-Alert', 'DFAlert'],
+      formats: [
+        BankSmsFormat(
+          name: 'Dialog Finance account alert',
+          header: RegExp(
+            r'of\s+LKR\s*[\d,.]+\s+was\s+performed|'
+            r'LKR\s*[\d,.]+\s+.*?was\s+credited',
+            caseSensitive: false,
+          ),
+          extract: _extractDialogFinanceAlert,
+        ),
+      ],
+    ),
   ];
 
   /// Banks exposed in the whitelist UI; a dedicated parser config is added per
@@ -329,6 +356,7 @@ class SmsParser {
     'LOLC',
     'LB Finance',
     'Pan Asia',
+    'DF-Alert',
     // Alternate sender IDs used by the same banks in carrier networks
     'BOCSL',
     'SAMPATHBNK',
@@ -342,14 +370,40 @@ class SmsParser {
   ];
 
   static final RegExp _otpPattern = RegExp(
-    r'\b(otp|one[- ]time\s*password|verification\s*(code|pin)|security\s*(code|pin)|auth\s*code)\b'
-    r'|promo|reward|offer|discount|\% off|survey|lucky draw',
+    r'\b(otp|one[- ]time\s*password|verification\s*(code|pin)|security\s*(code|pin)|auth\s*code)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _promoPattern = RegExp(
+    r'promo|reward|offer|discount|\% off|survey|lucky draw',
+    caseSensitive: false,
+  );
+
+  /// A one-time code: 4–8 digits standing alone, not an amount, date,
+  /// time or masked account number.
+  static final RegExp _otpCode = RegExp(
+    r'(?<![\d,.\-/:+*Xx])(?<!(?:LKR|Rs\.?)\s*)\b\d{4,8}\b(?![\d,\-/:*Xx]|[.,]\d)',
     caseSensitive: false,
   );
 
   static final RegExp _paymentKeywordPattern = RegExp(
     r'withdrawal|purchase|debit|credit|credited|transfer|\btrf\b|salary|refund|'
     r'reversal|\bpaid\b|payment|pos\b|instal|deposit|fee|cashback|atm',
+    caseSensitive: false,
+  );
+
+  /// Messages about a payment that did not happen.
+  static final RegExp _failedPattern = RegExp(
+    r'not\s+available\s+for\s+payment|insufficient\s+(funds|balance)|'
+    r'\b(declined|unsuccessful|failed)\b|'
+    r'(was|has\s+been)\s+(rejected|cancelled|canceled)|'
+    r'could\s+not\s+be\s+(processed|completed)',
+    caseSensitive: false,
+  );
+
+  /// Money coming back; never treated as a failed payment.
+  static final RegExp _reversalPattern = RegExp(
+    r'revers|refund',
     caseSensitive: false,
   );
 
@@ -370,6 +424,7 @@ class SmsParser {
     required String sender,
     required String body,
     required DateTime receivedAt,
+    DateTime? altReceivedAt,
   }) {
     final config = _findBank(sender);
     if (config == null) {
@@ -380,6 +435,7 @@ class SmsParser {
       sender: sender,
       body: body,
       receivedAt: receivedAt,
+      altReceivedAt: altReceivedAt,
     );
   }
 
@@ -387,6 +443,7 @@ class SmsParser {
     required String sender,
     required String body,
     required DateTime receivedAt,
+    DateTime? altReceivedAt,
   }) {
     final config = _findBank(sender);
     final resolved = config ??
@@ -400,21 +457,36 @@ class SmsParser {
       sender: sender,
       body: body,
       receivedAt: receivedAt,
+      altReceivedAt: altReceivedAt,
     );
   }
 
+  /// [receivedAt] should be when the bank sent the message (the SMS
+  /// service-centre time), which the live receiver and the inbox scan both
+  /// report the same way. [altReceivedAt] is the phone's own receive time,
+  /// only used to recognise drafts saved by older versions.
   static SmsParseResult _parseMessage({
     required BankParserConfig config,
     required String sender,
     required String body,
     required DateTime receivedAt,
+    DateTime? altReceivedAt,
   }) {
     // Banks append warnings like "*DO NOT SHARE ACCOUNT DETAILS /OTP*" to
     // real alerts; that mention of OTP mustn't make us skip them.
     final screened = body.replaceAll(
         RegExp(r'do\s+not\s+share[^\n]*?otp\*?', caseSensitive: false), '');
-    if (_otpPattern.hasMatch(screened)) {
+    // An OTP message carries a code; a real alert that only warns "never
+    // share your OTP" (HNB adds this in Sinhala and Tamil) has none.
+    if (_promoPattern.hasMatch(screened) ||
+        (_otpPattern.hasMatch(screened) && _otpCode.hasMatch(screened))) {
       return SmsParseResult.skipped(SmsSkipReason.otpOrPromo);
+    }
+
+    // A payment that didn't go through ("Sufficient funds are not
+    // available", "declined", ...) moved no money.
+    if (_failedPattern.hasMatch(body) && !_reversalPattern.hasMatch(body)) {
+      return SmsParseResult.skipped(SmsSkipReason.notTransaction);
     }
 
     BankSmsFormat? format;
@@ -446,7 +518,18 @@ class SmsParser {
       sender: sender,
       parsed: parsed,
       receivedAt: receivedAt,
+      body: body,
     );
+    final legacyKeys = parsed.txnNo?.isNotEmpty == true
+        ? const <String>[]
+        : <String>{
+            for (final at in [receivedAt, if (altReceivedAt != null) altReceivedAt])
+              _legacyDedupKey(
+                  bank: config.bank,
+                  sender: sender,
+                  parsed: parsed,
+                  receivedAt: at),
+          }.toList();
 
     final redacted = redactSmsBody(body);
 
@@ -460,6 +543,7 @@ class SmsParser {
       category: category,
       transactionDate: parsed.date,
       dedupKey: dedupKey,
+      legacyDedupKeys: legacyKeys,
       redactedBody: redacted,
       originalBody: body,
       accountLast4: extractAccountLast4(body),
@@ -653,6 +737,75 @@ class SmsParser {
       amount: _parseAmount(amountMatch.group(1)!),
       type: isIncome ? TransactionType.income : TransactionType.expense,
       date: date,
+    );
+  }
+
+  /// HNB incoming transfer: "You received LKR 3,000 from SENDER NAME".
+  static ParsedTransaction? _extractHnbReceived(String body) {
+    final m = RegExp(
+      r'You\s+received\s+LKR\s*([\d,]+(?:\.\d{1,2})?)\s+from\s+([^\n]+)',
+      caseSensitive: false,
+    ).firstMatch(body);
+    if (m == null) return null;
+    final name = m.group(2)!.trim().replaceAll(RegExp(r'[.\s]+$'), '');
+    final title = name
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
+        .join(' ');
+    return ParsedTransaction(
+      title: title.isEmpty ? null : title,
+      amount: _parseAmount(m.group(1)!),
+      type: TransactionType.income,
+      kind: DraftKind.income,
+    );
+  }
+
+  /// Dialog Finance: "Fund Transfer Debit (FTSTOCKS_PAYEE NAME_123) of LKR
+  /// 2,350.00 was performed on your account no 001XXXXXX786. Account
+  /// Balance - Rs. 0.00", "Outward CEFTS of LKR ...", and "LKR 0.39 Savings
+  /// Interest was credited to your savings account ...".
+  static ParsedTransaction? _extractDialogFinanceAlert(String body) {
+    final amountMatch =
+        RegExp(r'LKR\s*([\d,]+(?:\.\d{1,2})?)', caseSensitive: false)
+            .firstMatch(body);
+    if (amountMatch == null) return null;
+
+    final isInterest =
+        RegExp(r'interest\s+was\s+credited', caseSensitive: false)
+            .hasMatch(body);
+    final isIncome = isInterest ||
+        RegExp(r'\bcredit\b|\bcredited\b', caseSensitive: false)
+            .hasMatch(body);
+
+    String? title;
+    if (isInterest) {
+      title = 'Savings Interest';
+    } else if (RegExp(r'outward\s+cefts', caseSensitive: false)
+        .hasMatch(body)) {
+      title = 'CEFTS Transfer';
+    } else {
+      // "(TOPUP_Hatton National Bank PLC_Savings top-up)" → the middle part.
+      final ref = RegExp(r'\(([^)]*)\)').firstMatch(body)?.group(1);
+      if (ref != null) {
+        final parts = ref.split('_').map((p) => p.trim()).toList();
+        final name = parts.length > 1 ? parts[1] : parts.first;
+        if (RegExp(r'[A-Za-z]{2,}').hasMatch(name)) {
+          title = name
+              .toLowerCase()
+              .split(RegExp(r'\s+'))
+              .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
+              .join(' ');
+        }
+      }
+    }
+
+    return ParsedTransaction(
+      title: title,
+      amount: _parseAmount(amountMatch.group(1)!),
+      type: isIncome ? TransactionType.income : TransactionType.expense,
+      kind: isIncome ? DraftKind.income : DraftKind.expense,
+      category: isInterest ? 'Savings' : null,
     );
   }
 
@@ -1052,11 +1205,17 @@ class SmsParser {
     return 'Other';
   }
 
+  /// Identifies one bank message, so capturing it twice (live and from an
+  /// inbox scan) makes one draft, while two real payments make two even
+  /// when they have the same amount in the same minute (e.g. two KOKO
+  /// instalments paid together). Like Kiwi, each message is keyed on its
+  /// own text: two payments differ at least in the balance after them.
   static String _buildDedupKey({
     required String bank,
     required String sender,
     required ParsedTransaction parsed,
     required DateTime receivedAt,
+    required String body,
   }) {
     if (parsed.txnNo != null && parsed.txnNo!.isNotEmpty) {
       return '$bank:txn:${parsed.txnNo}';
@@ -1065,7 +1224,45 @@ class SmsParser {
     final stamp =
         '${d.year}${_two(d.month)}${_two(d.day)}${_two(d.hour)}${_two(d.minute)}';
     final amount = parsed.amount?.toStringAsFixed(2) ?? 'na';
+    return '$bank:$sender:$stamp:$amount:${bodyHash(body)}';
+  }
+
+  /// The key used before message text was part of it.
+  static String _legacyDedupKey({
+    required String bank,
+    required String sender,
+    required ParsedTransaction parsed,
+    required DateTime receivedAt,
+  }) {
+    final d = parsed.date ?? receivedAt;
+    final stamp =
+        '${d.year}${_two(d.month)}${_two(d.day)}${_two(d.hour)}${_two(d.minute)}';
+    final amount = parsed.amount?.toStringAsFixed(2) ?? 'na';
     return '$bank:$sender:$stamp:$amount';
+  }
+
+  /// Stable hash (FNV-1a, 32-bit) of a message body, ignoring case and
+  /// spacing so the same message read two ways hashes the same.
+  /// `String.hashCode` isn't used because it may change between runs.
+  static String bodyHash(String body) {
+    final norm = body.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+    var h = 0x811c9dc5;
+    for (final c in norm.codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xFFFFFFFF;
+    }
+    return h.toRadixString(16).padLeft(8, '0');
+  }
+
+  /// Whether [a] and [b] are the same message, ignoring case and spacing.
+  /// Also true when one is part of the other, since older versions could
+  /// save only one part of a long (multi-part) SMS.
+  static bool sameMessage(String a, String b) {
+    String norm(String t) =>
+        t.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+    final x = norm(a), y = norm(b);
+    if (x.isEmpty || y.isEmpty) return false;
+    return x == y || x.contains(y) || y.contains(x);
   }
 
   // ── Stage 5: redaction ────────────────────────────────────────────────────────

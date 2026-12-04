@@ -127,6 +127,7 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
           sender: raw['sender'] as String? ?? '',
           body: raw['body'] as String? ?? '',
           receivedAt: receivedAt,
+          altReceivedAt: _receivedDate(raw),
         );
         if (result.matched) {
           inserted += await _insertIfNew(result,
@@ -142,6 +143,9 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
         lastScan =
             DateTime.now().subtract(initialScanWindow).millisecondsSinceEpoch;
       }
+      // Remember when this scan started (a little earlier, to be safe), so
+      // an SMS that arrives while it runs is picked up next time.
+      final scanStart = DateTime.now().subtract(const Duration(minutes: 1));
       final scanned = await SmsCaptureService.scanInboxSince(
         DateTime.fromMillisecondsSinceEpoch(lastScan),
       );
@@ -151,13 +155,14 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
           sender: raw['sender'] as String? ?? '',
           body: raw['body'] as String? ?? '',
           receivedAt: receivedAt,
+          altReceivedAt: _receivedDate(raw),
         );
         if (result.matched) {
           inserted += await _insertIfNew(result,
               sender: raw['sender'] as String? ?? '');
         }
       }
-      await prefs.setInt(_lastScanKey, DateTime.now().millisecondsSinceEpoch);
+      await prefs.setInt(_lastScanKey, scanStart.millisecondsSinceEpoch);
 
       // 3. Auto-discover banks so the whitelist stays filled without prompts
       //    (throttled internally; needs READ_SMS which the inbox scan has).
@@ -216,6 +221,20 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
       // Account linking is a convenience; never block capturing.
     }
 
+    // Drafts saved by older versions were keyed on bank + minute + amount
+    // only, so two payments of the same amount in the same minute shared
+    // one key. If such a draft exists for this exact message, it's the same
+    // message; if it holds a different message, this one is new.
+    for (final key in result.legacyDedupKeys) {
+      final saved = await _db.getSmsDraftOriginalBody(key);
+      if (saved == null) continue;
+      if (saved.isEmpty) {
+        await _db.backfillOriginalBody(key, result.originalBody);
+        return 0;
+      }
+      if (SmsParser.sameMessage(saved, result.originalBody)) return 0;
+    }
+
     final draft = SmsDraftModel(
       sender: sender,
       bank: result.bank,
@@ -228,12 +247,16 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
       category: result.category,
       walletName: walletName,
       accountLast4: result.accountLast4,
-      transactionDate: result.transactionDate,
+      // The date in the message, else when the bank sent it — never "now".
+      transactionDate: result.messageDate ?? result.transactionDate,
       dedupKey: result.dedupKey,
     );
     final id = await _db.insertSmsDraft(draft);
     if (id == -1) {
       await _db.backfillOriginalBody(result.dedupKey, result.originalBody);
+      if (result.messageDate != null) {
+        await _db.backfillDraftDate(result.dedupKey, result.messageDate!);
+      }
       return 0;
     }
     return 1;
@@ -423,6 +446,7 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
         sender: sender,
         body: body,
         receivedAt: receivedAt,
+        altReceivedAt: _receivedDate(raw),
       );
       if (result.matched) {
         final added = await _insertIfNew(result, sender: sender);
@@ -462,6 +486,7 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
           sender: msg['sender'] as String? ?? '',
           body: msg['body'] as String? ?? '',
           receivedAt: receivedAt,
+          altReceivedAt: _receivedDate(msg),
         );
         if (result.matched) {
           inserted += await _insertIfNew(result,
@@ -534,6 +559,7 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
           sender: sender,
           body: msg['body'] as String? ?? '',
           receivedAt: receivedAt,
+          altReceivedAt: _receivedDate(msg),
         );
         if (result.matched) {
           inserted += await _insertIfNew(result, sender: sender);
@@ -642,6 +668,13 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
       if (w.type == WalletType.cash) return w;
     }
     return null;
+  }
+
+  /// When the phone received [msg] (inbox scans only), used to recognise
+  /// drafts saved by older versions that keyed on it.
+  DateTime? _receivedDate(Map msg) {
+    final v = msg['receivedDate'];
+    return v == null ? null : _epochToDate(v);
   }
 
   DateTime _epochToDate(dynamic value) {
