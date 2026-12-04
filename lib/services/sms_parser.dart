@@ -147,6 +147,12 @@ class SmsParser {
           header: RegExp(r'HNB\s+SMS\s+ALERT', caseSensitive: false),
           extract: _extractHnbAlert,
         ),
+        BankSmsFormat(
+          name: 'HNB account debit/credit',
+          header: RegExp(r'(debit\s*ed|credited)\s+to\s+Ac\s*No',
+              caseSensitive: false),
+          extract: _extractHnbAccountAlert,
+        ),
       ],
     ),
 
@@ -403,21 +409,29 @@ class SmsParser {
     required String body,
     required DateTime receivedAt,
   }) {
-    if (_otpPattern.hasMatch(body)) {
+    // Banks append warnings like "*DO NOT SHARE ACCOUNT DETAILS /OTP*" to
+    // real alerts; that mention of OTP mustn't make us skip them.
+    final screened = body.replaceAll(
+        RegExp(r'do\s+not\s+share[^\n]*?otp\*?', caseSensitive: false), '');
+    if (_otpPattern.hasMatch(screened)) {
       return SmsParseResult.skipped(SmsSkipReason.otpOrPromo);
     }
 
-    if (!_paymentKeywordPattern.hasMatch(body)) {
-      return SmsParseResult.skipped(SmsSkipReason.notTransaction);
-    }
-
-    ParsedTransaction? parsed;
-    for (final format in config.formats) {
-      if (format.header.hasMatch(body)) {
-        parsed = format.extract(body);
+    BankSmsFormat? format;
+    for (final f in config.formats) {
+      if (f.header.hasMatch(body)) {
+        format = f;
         break;
       }
     }
+
+    // A known bank layout is a transaction even without a payment word
+    // (e.g. "HNB SMS ALERT:INTERNET" for online purchases).
+    if (format == null && !_paymentKeywordPattern.hasMatch(body)) {
+      return SmsParseResult.skipped(SmsSkipReason.notTransaction);
+    }
+
+    ParsedTransaction? parsed = format?.extract(body);
     parsed ??= _tryGeneric(sender, body);
 
     if (parsed?.amount == null) {
@@ -458,7 +472,8 @@ class SmsParser {
   // ── Account details (read before redaction) ──────────────────────────────────
 
   static final RegExp _maskedNumber =
-      RegExp(r'(?<![\w])\d{0,6}[*Xx#.]{2,}\d{3,4}(?![\w])');
+      // HNB masks some accounts down to two digits: "12345XXXXX68".
+      RegExp(r'(?<![\w])\d{0,6}(?:[*Xx#]{2,}\d{2,4}|\.{2,}\d{3,4})(?![\w])');
   static final RegExp _labelledNumber = RegExp(
     r'(?:a/c|acc(?:ount)?|acct|card)\s*(?:no\.?|number|ending(?:\s+with)?)?\s*[:#\-]?\s*(\d{4,})',
     caseSensitive: false,
@@ -474,7 +489,7 @@ class SmsParser {
       // Use the digits after the mask, which are the last ones.
       final tail = RegExp(r'\d+$').firstMatch(masked.group(0)!)?.group(0);
       final last = tail ?? digits;
-      if (last.length >= 3) {
+      if (last.length >= 2) {
         return last.length > 4 ? last.substring(last.length - 4) : last;
       }
     }
@@ -589,6 +604,55 @@ class SmsParser {
       amount: _parseAmount(amountMatch.group(1)!),
       type: type,
       date: _buildDate(dateMatch, timeMatch),
+    );
+  }
+
+  /// HNB account alert: "LKR 1,804.00 debited to Ac No:12345XXXXX68 on
+  /// 03/12/26 19:37:33 Reason:JustPay/…_DIALOG FINANC Bal:LKR 63.66 …".
+  static ParsedTransaction? _extractHnbAccountAlert(String body) {
+    final amountMatch =
+        RegExp(r'LKR\s*([\d,]+(?:\.\d{1,2})?)', caseSensitive: false)
+            .firstMatch(body);
+    if (amountMatch == null) return null;
+
+    final isIncome =
+        RegExp(r'credited\s+to', caseSensitive: false).hasMatch(body);
+
+    DateTime? date;
+    final d = RegExp(r'(\d{2})/(\d{2})/(\d{2,4})(?:\s+(\d{2}):(\d{2}))?')
+        .firstMatch(body);
+    if (d != null) {
+      final y = int.parse(d.group(3)!);
+      date = DateTime(
+        y < 100 ? 2000 + y : y,
+        int.parse(d.group(2)!),
+        int.parse(d.group(1)!),
+        int.tryParse(d.group(4) ?? '') ?? 0,
+        int.tryParse(d.group(5) ?? '') ?? 0,
+      );
+    }
+
+    // "Reason:IW SLIPS/JKH Dividend-123-JOHN KEELLS" → "John Keells".
+    String? title;
+    final reason = RegExp(r'Reason:\s*(.*?)\s+Bal\s*:', caseSensitive: false)
+        .firstMatch(body)
+        ?.group(1);
+    if (reason != null) {
+      final last = reason.split(RegExp(r'[-_/]')).last.trim();
+      if (RegExp(r'[A-Za-z]{2,}').hasMatch(last)) {
+        title = last
+            .toLowerCase()
+            .split(RegExp(r'\s+'))
+            .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
+            .join(' ');
+      }
+    }
+
+    return ParsedTransaction(
+      title: title,
+      amount: _parseAmount(amountMatch.group(1)!),
+      type: isIncome ? TransactionType.income : TransactionType.expense,
+      date: date,
     );
   }
 

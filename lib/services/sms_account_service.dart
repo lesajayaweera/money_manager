@@ -45,6 +45,18 @@ class SmsAccountService {
     final when = at ?? DateTime.now();
 
     final wallets = await _db.getAllWallets();
+    final linkedCount = wallets.where((w) => _sameBank(w.bank, b)).length;
+
+    // No account number and several accounts at this bank: we can't tell
+    // which one it is, so file it under the most recently active one and
+    // leave every balance alone.
+    if (digits.isEmpty && linkedCount > 1) {
+      final linked = wallets.where((w) => _sameBank(w.bank, b)).toList()
+        ..sort((x, y) => (y.balanceUpdatedAt ?? DateTime(0))
+            .compareTo(x.balanceUpdatedAt ?? DateTime(0)));
+      return (wallet: linked.first, changed: false);
+    }
+
     var wallet = _findLinked(wallets, b, digits);
     var changed = false;
 
@@ -66,10 +78,8 @@ class SmsAccountService {
     }
 
     if (wallet == null) {
-      final sameBank =
-          wallets.where((w) => _sameBank(w.bank, b)).length;
       final created = WalletModel(
-        name: _uniqueName(wallets, b, digits, isCard, sameBank),
+        name: _uniqueName(wallets, b, digits, isCard),
         type: isCard ? WalletType.card : WalletType.bankAccount,
         balance: balance ?? 0,
         iconCodePoint: isCard
@@ -135,11 +145,12 @@ class SmsAccountService {
   }
 
   static String _uniqueName(List<WalletModel> wallets, String bank,
-      String last4, bool isCard, int sameBankCount) {
+      String last4, bool isCard) {
     final base = isCard ? '$bank Card' : '$bank Account';
     final taken = wallets.map((w) => w.name.toLowerCase()).toSet();
-    // A second account at the same bank gets its digits in the name.
-    final first = sameBankCount == 0 || last4.isEmpty ? base : '$base $last4';
+    // Include the digits whenever we know them, so two accounts at the
+    // same bank read "HNB Account 8254" and "HNB Account 68".
+    final first = last4.isEmpty ? base : '$base $last4';
     if (!taken.contains(first.toLowerCase())) return first;
     if (last4.isNotEmpty && !taken.contains('$base $last4'.toLowerCase())) {
       return '$base $last4';

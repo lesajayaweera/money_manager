@@ -297,5 +297,62 @@ Hotline:94112462462''';
               'Your Credit Card ending 4321 was used for LKR 500.00'),
           '4321');
     });
+
+    test('reads a second HNB account masked down to two digits', () {
+      final r = SmsParser.parse(
+        sender: 'HNB',
+        body: 'LKR 1,804.00 debited to Ac No:12345XXXXX68 on 03/12/26 '
+            '19:37:33 Reason:JustPay/111/222_DFTP_DIALOG FINANC '
+            'Bal:LKR 63.66 Protect from scams *DO NOT SHARE ACCOUNT '
+            'DETAILS /OTP* Hotline 0112462462',
+        receivedAt: DateTime(2026, 12, 3, 19, 38),
+      );
+      expect(r.matched, isTrue, reason: 'the OTP warning is not an OTP');
+      expect(r.amount, 1804.0);
+      expect(r.type, TransactionType.expense);
+      expect(r.accountLast4, '68');
+      expect(r.availableBalance, 63.66);
+      expect(r.title, 'Dialog Financ');
+      expect(r.messageDate, DateTime(2026, 12, 3, 19, 37));
+    });
+
+    test('reads an HNB account credit', () {
+      final r = SmsParser.parse(
+        sender: 'HNB',
+        body: 'LKR 2,430.00 credited to Ac No:12345XXXXX68 on 01/12/26 '
+            '14:35:24 Reason:IW SLIPS/Softlogic Stock-1-LI/00-SOFTLOGIC '
+            'STO Bal:LKR 2,539.66 Protect from scams *DO NOT SHARE '
+            'ACCOUNT DETAILS /OTP* Hotline 0112462462',
+        receivedAt: DateTime(2026, 12, 1, 14, 36),
+      );
+      expect(r.matched, isTrue);
+      expect(r.type, TransactionType.income);
+      expect(r.accountLast4, '68');
+      expect(r.availableBalance, 2539.66);
+    });
+
+    test('captures HNB online purchases without a payment word', () {
+      final r = SmsParser.parse(
+        sender: 'HNB',
+        body: 'HNB SMS ALERT:INTERNET, Account:1540***8254,Location:Ride '
+            'App, LK,Amount(Approx.):450.00 LKR,Av.Bal:1200.50 LKR,'
+            'Date:02.12.26,Time:08:15, Hot Line:0112462462',
+        receivedAt: DateTime(2026, 12, 2, 8, 16),
+      );
+      expect(r.matched, isTrue);
+      expect(r.amount, 450.0);
+      expect(r.accountLast4, '8254');
+      expect(r.availableBalance, 1200.5);
+    });
+
+    test('still skips real OTP messages', () {
+      final r = SmsParser.parse(
+        sender: 'HNB',
+        body: '123456 is your OTP for transaction of LKR 998.00 on your '
+            'card ending 2750. Valid for 1 minute.',
+        receivedAt: DateTime(2026, 12, 2),
+      );
+      expect(r.matched, isFalse);
+    });
   });
 }
