@@ -18,12 +18,16 @@ class AddTransactionScreen extends StatefulWidget {
   final double? initialAmount;
   final String? initialCategory;
 
+  /// Account to start with (e.g. when adding from an account's page).
+  final String? initialWalletName;
+
   const AddTransactionScreen({
     super.key,
     required this.initialType,
     this.editTransaction,
     this.initialAmount,
     this.initialCategory,
+    this.initialWalletName,
   });
 
   @override
@@ -66,6 +70,9 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
       if (widget.initialCategory != null &&
           widget.initialCategory!.isNotEmpty) {
         _selectedCategory = widget.initialCategory;
+      }
+      if (widget.initialWalletName != null) {
+        _selectedPaymentMethod = widget.initialWalletName!;
       }
     }
   }

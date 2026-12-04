@@ -1,19 +1,25 @@
-import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
-import '../models/wallet_model.dart';
+import '../models/category_model.dart';
 import '../models/transaction_model.dart';
+import '../models/wallet_model.dart';
+import '../providers/category_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
-import 'add_edit_wallet_screen.dart';
-import 'transfer_money_screen.dart';
-import 'transaction_history_screen.dart';
 import '../widgets/ui_kit.dart';
+import 'add_edit_wallet_screen.dart';
+import 'add_transaction_screen.dart';
+import 'transaction_detail_screen.dart';
+import 'transfer_money_screen.dart';
 
+/// One account: its balance, this month's money in and out, and the
+/// month's transactions with arrows to move between months.
 class WalletDetailScreen extends StatefulWidget {
   final WalletModel wallet;
   const WalletDetailScreen({super.key, required this.wallet});
@@ -23,118 +29,117 @@ class WalletDetailScreen extends StatefulWidget {
 }
 
 class _WalletDetailScreenState extends State<WalletDetailScreen> {
-  late WalletModel _wallet;
-
-  // Wallet-specific stats (we use overall transaction totals for now)
-  double _monthIncome = 0;
-  double _monthExpenses = 0;
-  double _transfers = 0;
-  List<WalletTransfer> _transfersList = [];
+  late DateTime _month;
+  List<WalletTransfer> _transfers = [];
 
   @override
   void initState() {
     super.initState();
-    _wallet = widget.wallet;
-    _loadStats();
-  }
-
-  Future<void> _loadStats() async {
-    final provider = context.read<TransactionProvider>();
-    final walletProvider = context.read<WalletProvider>();
     final now = DateTime.now();
-    final results = await Future.wait([
-      provider.getTransactionsByMonth(now.year, now.month),
-    ]);
-    final txList = results[0];
-    double income = 0, expenses = 0;
-    for (final tx in txList) {
-      if (tx.isIncome) {
-        income += tx.amount;
-      } else {
-        expenses += tx.amount;
-      }
-    }
-    // Transfers from wallet provider
-    final transfers = await walletProvider.getTransfersForWallet(_wallet.id!);
-    double transferTotal = 0;
-    for (final t in transfers) {
-      final now2 = DateTime.now();
-      if (t.date.year == now2.year && t.date.month == now2.month) {
-        transferTotal += t.amount;
-      }
-    }
-    if (mounted) {
-      setState(() {
-        _monthIncome = income;
-        _monthExpenses = expenses;
-        _transfers = transferTotal;
-        _transfersList = transfers;
-      });
-    }
+    _month = DateTime(now.year, now.month);
+    _loadTransfers();
   }
 
-  Future<void> _openEdit() async {
-    final result = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => AddEditWalletScreen(wallet: _wallet),
-      ),
-    );
-    if (result == true && mounted) {
-      // Refresh wallet
-      final updated = context.read<WalletProvider>().findById(_wallet.id!);
-      if (updated != null) setState(() => _wallet = updated);
-    }
+  Future<void> _loadTransfers() async {
+    final id = widget.wallet.id;
+    if (id == null) return;
+    final list = await context.read<WalletProvider>().getTransfersForWallet(id);
+    if (mounted) setState(() => _transfers = list);
   }
 
-  Future<void> _openTransfer() async {
+  void _shiftMonth(int by) =>
+      setState(() => _month = DateTime(_month.year, _month.month + by));
+
+  bool get _isCurrentMonth {
+    final now = DateTime.now();
+    return _month.year == now.year && _month.month == now.month;
+  }
+
+  Future<void> _openEdit(WalletModel wallet) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => AddEditWalletScreen(wallet: wallet)),
+    );
+  }
+
+  Future<void> _openTransfer(WalletModel wallet) async {
     final result = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => TransferMoneyScreen(fromWallet: _wallet),
+      MaterialPageRoute(builder: (_) => TransferMoneyScreen(fromWallet: wallet)),
+    );
+    if (result == true) _loadTransfers();
+  }
+
+  void _openAdd(WalletModel wallet) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => AddTransactionScreen(
+        initialType: TransactionType.expense,
+        initialWalletName: wallet.name,
+      ),
+    ));
+  }
+
+  void _showBalanceInfo(WalletModel wallet) {
+    final fromSms = wallet.tracksSms;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppUi.card(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 36),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'About this balance',
+              style: GoogleFonts.inter(
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: AppUi.textPrimary(context),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              fromSms
+                  ? 'This is the balance your bank reported in its most '
+                      'recent SMS. It updates by itself each time the bank '
+                      'texts you about this account.'
+                  : 'This balance is kept by the app. It changes when you '
+                      'add transactions or transfers to this account, or '
+                      'edit the account.',
+              style: GoogleFonts.inter(
+                fontSize: 15,
+                height: 1.45,
+                color: AppUi.textSecondary(context),
+              ),
+            ),
+          ],
+        ),
       ),
     );
-    if (result == true && mounted) {
-      // Refresh wallet and stats
-      final updated = context.read<WalletProvider>().findById(_wallet.id!);
-      if (updated != null) {
-        setState(() => _wallet = updated);
-      }
-      _loadStats();
-    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final settings = context.watch<SettingsProvider>();
-    final txProvider = context.watch<TransactionProvider>();
     final walletProvider = context.watch<WalletProvider>();
+    final txProvider = context.watch<TransactionProvider>();
+    // Use the live copy so edits and SMS balance updates show straight away.
+    final wallet = (widget.wallet.id != null
+            ? walletProvider.findById(widget.wallet.id!)
+            : null) ??
+        widget.wallet;
 
-    // Convert transfers to TransactionModel for unified display
-    final mappedTransfers = _transfersList.map((t) {
-      final isIncome = t.toWalletId == _wallet.id;
-      final otherWalletId = isIncome ? t.fromWalletId : t.toWalletId;
-      final otherWallet = walletProvider.findById(otherWalletId);
-      final title = isIncome
-          ? 'Transfer from ${otherWallet?.name ?? 'Wallet'}'
-          : 'Transfer to ${otherWallet?.name ?? 'Wallet'}';
-
-      return TransactionModel(
-        id: -(t.id ?? 999999), // Dummy negative id
-        title: title,
-        amount: t.amount,
-        type: isIncome ? TransactionType.income : TransactionType.expense,
-        category: 'Transfer',
-        date: t.date,
-        note: t.note,
-        walletName: _wallet.name,
-      );
-    }).toList();
-
-    // Combine standard recent transactions with transfers
-    final combinedTxs = [...txProvider.allTransactions, ...mappedTransfers];
-    // Sort combined by date descending
-    combinedTxs.sort((a, b) => b.date.compareTo(a.date));
-
-    final recentTxs = combinedTxs.take(5).toList();
+    final items = _monthItems(wallet, txProvider.allTransactions,
+        walletProvider);
+    double income = 0, expense = 0;
+    for (final t in items) {
+      if (t.tx.isIncome) {
+        income += t.tx.amount;
+      } else {
+        expense += t.tx.amount;
+      }
+    }
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -142,424 +147,330 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          style: AppUi.roundIconStyle(context),
-          icon: Icon(Icons.chevron_left_rounded,
-              color:
-                  Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-              size: 20),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Text(
-          'Wallet Details',
-          style: GoogleFonts.inter(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color:
-                Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-          ),
-        ),
+        toolbarHeight: 72,
+        leadingWidth: 76,
+        leading: Center(child: roundBackButton(context)),
         centerTitle: true,
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              wallet.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 19,
+                fontWeight: FontWeight.w600,
+                color: AppUi.textPrimary(context),
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              wallet.endingWith ?? wallet.subtitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 13.5,
+                color: AppUi.textSecondary(context),
+              ),
+            ),
+          ],
+        ),
         actions: [
           IconButton(
-            icon: Stack(
-              children: [
-                Icon(Icons.notifications_outlined,
-                    color: Theme.of(context).textTheme.titleLarge?.color ??
-                        Colors.white,
-                    size: 26),
-                Positioned(
-                  right: 0,
-                  top: 0,
-                  child: Container(
-                    width: 8,
-                    height: 8,
-                    decoration: const BoxDecoration(
-                      color: AppColors.expense,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            onPressed: () {},
+            tooltip: 'Edit account',
+            style: AppUi.roundIconStyle(context),
+            icon: const Icon(Icons.edit_outlined, size: 20),
+            onPressed: () => _openEdit(wallet),
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: 20),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Wallet Header Card ──────────────────────────────────────
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: AppUi.cardDecoration(context),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: _wallet.lightColor,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Icon(_wallet.icon, color: _wallet.color, size: 28),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                _wallet.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w700,
-                                  color: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge
-                                          ?.color ??
-                                      Colors.white,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            // Status badge
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: _wallet.status.lightColor,
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 6,
-                                    height: 6,
-                                    decoration: BoxDecoration(
-                                      color: _wallet.status.color,
-                                      shape: BoxShape.circle,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    _wallet.status.displayName,
-                                    style: GoogleFonts.inter(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: _wallet.status.color,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _wallet.bankLabel != null
-                              ? 'Ending with ${_wallet.bankLabel}'
-                              : _wallet.type.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            color:
-                                Theme.of(context).textTheme.bodyMedium?.color ??
-                                    Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            CurrencyFormatter.format(_wallet.balance,
-                                symbol: settings.currencySymbol),
-                            maxLines: 1,
-                            softWrap: false,
-                            style: GoogleFonts.inter(
-                              fontSize: 26,
-                              fontWeight: FontWeight.w800,
-                              color: Theme.of(context)
-                                      .textTheme
-                                      .titleLarge
-                                      ?.color ??
-                                  Colors.white,
-                              letterSpacing: -0.5,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 120),
+        children: [
+          // ── Balance ─────────────────────────────────────────────────────
+          Row(
+            children: [
+              Text(
+                'Current balance',
+                style: GoogleFonts.inter(
+                  fontSize: 15.5,
+                  color: AppUi.textSecondary(context),
+                ),
               ),
-            ),
-            if (_wallet.balanceUpdatedAt != null) ...[
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Icon(Icons.sms_outlined,
-                      size: 16,
-                      color: Theme.of(context).textTheme.bodySmall?.color),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      'Balance from bank SMS · updated '
-                      '${DateFormat('d MMM, h:mm a').format(_wallet.balanceUpdatedAt!)}',
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        color: Theme.of(context).textTheme.bodySmall?.color,
-                      ),
-                    ),
-                  ),
-                ],
+              const SizedBox(width: 6),
+              InkWell(
+                customBorder: const CircleBorder(),
+                onTap: () => _showBalanceInfo(wallet),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Icon(Icons.info_outline_rounded,
+                      size: 19, color: AppUi.textSecondary(context)),
+                ),
               ),
             ],
-            const SizedBox(height: 16),
-
-            // ── Stats Row ───────────────────────────────────────────────
-            Row(
-              children: [
-                Expanded(
-                  child: _StatMiniCard(
-                    icon: Icons.wallet_rounded,
-                    iconColor: AppColors.income,
-                    iconBgColor: AppColors.income.withValues(alpha: 0.15),
-                    label: 'This Month Income',
-                    value: CurrencyFormatter.format(_monthIncome,
-                        symbol: settings.currencySymbol),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _StatMiniCard(
-                    icon: Icons.receipt_long_rounded,
-                    iconColor: AppColors.expense,
-                    iconBgColor: AppColors.expense.withValues(alpha: 0.15),
-                    label: 'This Month Expenses',
-                    value: CurrencyFormatter.format(_monthExpenses,
-                        symbol: settings.currencySymbol),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _StatMiniCard(
-                    icon: Icons.swap_horiz_rounded,
-                    iconColor: AppColors.primary,
-                    iconBgColor: AppColors.primary.withValues(alpha: 0.15),
-                    label: 'Transfers',
-                    value: CurrencyFormatter.format(_transfers,
-                        symbol: settings.currencySymbol),
-                  ),
-                ),
-              ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _money(context, wallet.balance),
+              maxLines: 1,
+              softWrap: false,
+              style: GoogleFonts.inter(
+                fontSize: 40,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1,
+                color: AppUi.textPrimary(context),
+              ),
             ),
-            const SizedBox(height: 20),
+          ),
+          const SizedBox(height: 18),
 
-            // ── Recent Transactions ─────────────────────────────────────
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Recent Transactions',
+          // ── Money in / out this month ───────────────────────────────────
+          Row(
+            children: [
+              Expanded(
+                child: _TotalTile(
+                  label: 'Total income',
+                  value: _money(context, income),
+                  icon: Icons.trending_up_rounded,
+                  color: AppColors.income,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _TotalTile(
+                  label: 'Total expense',
+                  value: _money(context, expense),
+                  icon: Icons.trending_down_rounded,
+                  color: AppColors.expense,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+
+          _InfoLine(
+            icon: Icons.calendar_today_outlined,
+            text: 'Showing transactions for '
+                '${DateFormat('MMMM yyyy').format(_month)}',
+          ),
+          if (wallet.balanceUpdatedAt != null) ...[
+            const SizedBox(height: 10),
+            _InfoLine(
+              icon: Icons.schedule_rounded,
+              text: 'Last updated '
+                  '${DateFormat('MMM d, hh:mm a').format(wallet.balanceUpdatedAt!)}',
+            ),
+          ],
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _openTransfer(wallet),
+              style: TextButton.styleFrom(
+                foregroundColor: AppUi.textPrimary(context),
+                padding: const EdgeInsets.symmetric(horizontal: 0),
+              ),
+              icon: const Icon(Icons.swap_horiz_rounded, size: 20),
+              label: Text(
+                'Transfer money',
+                style: GoogleFonts.inter(
+                    fontSize: 14.5, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // ── Month switcher ──────────────────────────────────────────────
+          Row(
+            children: [
+              IconButton(
+                tooltip: 'Previous month',
+                icon: const Icon(Icons.chevron_left_rounded, size: 28),
+                color: AppUi.textPrimary(context),
+                onPressed: () => _shiftMonth(-1),
+              ),
+              Expanded(
+                child: Text(
+                  DateFormat('MMMM yyyy').format(_month),
+                  textAlign: TextAlign.center,
                   style: GoogleFonts.inter(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Theme.of(context).textTheme.titleLarge?.color ??
-                        Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: AppUi.textPrimary(context),
                   ),
-                ),
-                GestureDetector(
-                  onTap: () {
-                    Navigator.of(context).push(MaterialPageRoute(
-                      builder: (_) => const TransactionHistoryScreen(),
-                    ));
-                  },
-                  child: Text(
-                    'View All',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: AppColors.primary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (recentTxs.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Center(
-                  child: Text(
-                    'No transactions yet',
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      color: Theme.of(context).textTheme.bodyMedium?.color ??
-                          Colors.white,
-                    ),
-                  ),
-                ),
-              )
-            else
-              Container(
-                decoration: AppUi.cardDecoration(context),
-                child: ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: recentTxs.length,
-                  separatorBuilder: (_, __) =>
-                      const Divider(height: 1, indent: 70, endIndent: 16),
-                  itemBuilder: (context, index) {
-                    return _TxTile(
-                      tx: recentTxs[index],
-                      currencySymbol: settings.currencySymbol,
-                    );
-                  },
                 ),
               ),
-          ],
-        ),
+              IconButton(
+                tooltip: 'Next month',
+                icon: const Icon(Icons.chevron_right_rounded, size: 28),
+                color: _isCurrentMonth
+                    ? AppUi.textHint(context)
+                    : AppUi.textPrimary(context),
+                onPressed: _isCurrentMonth ? null : () => _shiftMonth(1),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          if (items.isEmpty)
+            const _NoTransactions()
+          else
+            ..._grouped(context, items),
+        ],
       ),
-      bottomNavigationBar: Container(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-        decoration: BoxDecoration(
-          color: Theme.of(context).scaffoldBackgroundColor,
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.05),
-              blurRadius: 12,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Expanded(
-              child: ElevatedButton.icon(
-                onPressed: _openTransfer,
-                icon: const Icon(Icons.swap_horiz_rounded, size: 20),
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Transfer Money',
-                    maxLines: 1,
-                    softWrap: false,
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _openEdit,
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    'Edit Wallet',
-                    maxLines: 1,
-                    softWrap: false,
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  side: BorderSide(color: AppColors.primary, width: 1.5),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Add transaction',
+        onPressed: () => _openAdd(wallet),
+        child: const Icon(Icons.add, size: 28),
       ),
     );
   }
+
+  /// This account's transactions and transfers in the selected month,
+  /// newest first.
+  List<_Item> _monthItems(WalletModel wallet, List<TransactionModel> all,
+      WalletProvider walletProvider) {
+    bool inMonth(DateTime d) =>
+        d.year == _month.year && d.month == _month.month;
+
+    final items = <_Item>[
+      for (final tx in all)
+        if (tx.walletName == wallet.name && inMonth(tx.date))
+          _Item(tx, isTransfer: false),
+    ];
+
+    for (final t in _transfers) {
+      if (!inMonth(t.date)) continue;
+      final incoming = t.toWalletId == wallet.id;
+      final other = walletProvider
+          .findById(incoming ? t.fromWalletId : t.toWalletId)
+          ?.name;
+      items.add(_Item(
+        TransactionModel(
+          id: -(t.id ?? 0),
+          title: incoming
+              ? 'Transfer from ${other ?? 'account'}'
+              : 'Transfer to ${other ?? 'account'}',
+          amount: t.amount,
+          type: incoming ? TransactionType.income : TransactionType.expense,
+          category: 'Transfer',
+          date: t.date,
+          note: t.note,
+          walletName: wallet.name,
+        ),
+        isTransfer: true,
+      ));
+    }
+
+    items.sort((a, b) => b.tx.date.compareTo(a.tx.date));
+    return items;
+  }
+
+  /// Day headings ("Today", "3 Dec") over cards of that day's items.
+  List<Widget> _grouped(BuildContext context, List<_Item> items) {
+    final out = <Widget>[];
+    var i = 0;
+    while (i < items.length) {
+      final day = items[i].tx.date;
+      final dayItems = <_Item>[];
+      while (i < items.length && _sameDay(items[i].tx.date, day)) {
+        dayItems.add(items[i++]);
+      }
+      out.add(SectionHeader(
+        _dayLabel(day),
+        padding: const EdgeInsets.fromLTRB(4, 16, 4, 10),
+      ));
+      out.add(Container(
+        decoration: AppUi.cardDecoration(context),
+        child: Column(
+          children: [
+            for (var j = 0; j < dayItems.length; j++) ...[
+              if (j > 0)
+                Divider(
+                  height: 1,
+                  indent: 74,
+                  endIndent: 18,
+                  color: AppUi.border(context),
+                ),
+              _TxRow(item: dayItems[j]),
+            ],
+          ],
+        ),
+      ));
+    }
+    return out;
+  }
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  static String _dayLabel(DateTime d) {
+    final now = DateTime.now();
+    if (_sameDay(d, now)) return 'Today';
+    if (_sameDay(d, now.subtract(const Duration(days: 1)))) return 'Yesterday';
+    return DateFormat('EEE, d MMM').format(d);
+  }
 }
 
-// ─── Stat Mini Card ────────────────────────────────────────────────────────────
+class _Item {
+  final TransactionModel tx;
+  final bool isTransfer;
+  const _Item(this.tx, {required this.isTransfer});
+}
 
-class _StatMiniCard extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final Color iconBgColor;
+String _money(BuildContext context, double v) {
+  final s = context.watch<SettingsProvider>();
+  if (!s.balanceVisible) return '${s.currencySymbol} ••••';
+  return CurrencyFormatter.format(v, symbol: s.currencySymbol);
+}
+
+// ─── Pieces ────────────────────────────────────────────────────────────────────
+
+class _TotalTile extends StatelessWidget {
   final String label;
   final String value;
-
-  const _StatMiniCard({
-    required this.icon,
-    required this.iconColor,
-    required this.iconBgColor,
+  final IconData icon;
+  final Color color;
+  const _TotalTile({
     required this.label,
     required this.value,
+    required this.icon,
+    required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: AppUi.cardDecoration(context),
+      padding: const EdgeInsets.fromLTRB(18, 16, 14, 18),
+      decoration: BoxDecoration(
+        color: AppUi.card(context),
+        borderRadius: BorderRadius.circular(18),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: iconBgColor,
-              borderRadius: BorderRadius.circular(9),
-            ),
-            child: Icon(icon, color: iconColor, size: 18),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 14.5,
+                    color: AppUi.textSecondary(context),
+                  ),
+                ),
+              ),
+              Icon(icon, size: 20, color: AppUi.textSecondary(context)),
+            ],
           ),
           const SizedBox(height: 10),
-          Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 10,
-              color:
-                  Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
-              fontWeight: FontWeight.w500,
-            ),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 4),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
@@ -568,10 +479,9 @@ class _StatMiniCard extends StatelessWidget {
               maxLines: 1,
               softWrap: false,
               style: GoogleFonts.inter(
-                fontSize: 12,
+                fontSize: 20,
                 fontWeight: FontWeight.w700,
-                color: Theme.of(context).textTheme.titleLarge?.color ??
-                    Colors.white,
+                color: color,
               ),
             ),
           ),
@@ -581,103 +491,163 @@ class _StatMiniCard extends StatelessWidget {
   }
 }
 
-// ─── Transaction Tile ──────────────────────────────────────────────────────────
-
-class _TxTile extends StatelessWidget {
-  final TransactionModel tx;
-  final String currencySymbol;
-  const _TxTile({required this.tx, required this.currencySymbol});
+class _InfoLine extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  const _InfoLine({required this.icon, required this.text});
 
   @override
   Widget build(BuildContext context) {
-    final isIncome = tx.isIncome;
-    final walletProvider = context.watch<WalletProvider>();
-    final isTransfer = tx.category == 'Transfer';
-    final matchingWallets =
-        walletProvider.wallets.where((w) => w.name == tx.walletName);
-    final transferWallet = (isTransfer && matchingWallets.isNotEmpty)
-        ? matchingWallets.first
-        : null;
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: AppUi.textSecondary(context)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: GoogleFonts.inter(
+              fontSize: 14.5,
+              color: AppUi.textSecondary(context),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
 
-    final IconData iconData;
-    final Color iconColor;
-    final Color iconBgColor;
+class _NoTransactions extends StatelessWidget {
+  const _NoTransactions();
 
-    if (isTransfer && transferWallet != null) {
-      iconColor = Color(transferWallet.colorValue);
-      iconBgColor = iconColor.withValues(alpha: 0.15);
-      iconData = WalletIconHelper.fromCodePoint(transferWallet.iconCodePoint);
-    } else {
-      iconData = isIncome
-          ? Icons.account_balance_wallet_rounded
-          : Icons.receipt_long_rounded;
-      iconColor = isIncome ? AppColors.income : AppColors.expense;
-      iconBgColor = iconColor.withValues(alpha: 0.15);
-    }
-
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
+      padding: const EdgeInsets.symmetric(vertical: 56),
+      child: Column(
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: iconBgColor,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(iconData, color: iconColor, size: 20),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tx.displayTitle,
-                  style: GoogleFonts.inter(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                    color: Theme.of(context).textTheme.titleLarge?.color ??
-                        Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  CurrencyFormatter.relativeDate(tx.date),
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    color: Theme.of(context).textTheme.bodyMedium?.color ??
-                        Colors.white,
-                  ),
-                ),
-              ],
+          Icon(Icons.receipt_long_rounded,
+              size: 64, color: AppUi.textHint(context)),
+          const SizedBox(height: 16),
+          Text(
+            'No transactions found',
+            style: GoogleFonts.inter(
+              fontSize: 19,
+              fontWeight: FontWeight.w600,
+              color: AppUi.textSecondary(context),
             ),
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                CurrencyFormatter.formatWithSign(tx.signedAmount,
-                    symbol: currencySymbol),
-                style: GoogleFonts.inter(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: isIncome ? AppColors.income : AppColors.expense,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                tx.walletName,
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  color: Theme.of(context).textTheme.bodySmall?.color ??
-                      Colors.white,
-                ),
-              ),
-            ],
+          const SizedBox(height: 6),
+          Text(
+            'Nothing in or out of this account this month.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              fontSize: 14,
+              color: AppUi.textHint(context),
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _TxRow extends StatelessWidget {
+  final _Item item;
+  const _TxRow({required this.item});
+
+  @override
+  Widget build(BuildContext context) {
+    final tx = item.tx;
+    final isIncome = tx.isIncome;
+
+    final IconData icon;
+    final Color color;
+    if (item.isTransfer) {
+      icon = Icons.swap_horiz_rounded;
+      color = AppColors.primary;
+    } else {
+      final type = isIncome ? CategoryType.income : CategoryType.expense;
+      final category =
+          context.watch<CategoryProvider>().findByName(tx.category, type) ??
+              (type == CategoryType.income
+                  ? AppCategory.defaultIncomeCategories.last
+                  : AppCategory.defaultExpenseCategories.last);
+      icon = category.icon;
+      color = category.color;
+    }
+
+    return InkWell(
+      onTap: item.isTransfer
+          ? null
+          : () => Navigator.of(context).push(MaterialPageRoute(
+                builder: (_) => TransactionDetailScreen(transaction: tx),
+              )),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            IconTile(icon: icon, color: color, size: 44),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tx.displayTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppUi.textPrimary(context),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    item.isTransfer ? 'Transfer' : tx.category,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      color: AppUi.textSecondary(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 150),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      _money(context, tx.amount),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: isIncome ? AppColors.income : AppColors.expense,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    DateFormat('h:mm a').format(tx.date),
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: AppUi.textSecondary(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -350,7 +350,7 @@ class _AccountCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          wallet.bankLabel ?? wallet.type.displayName,
+                          wallet.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
