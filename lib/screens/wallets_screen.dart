@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../widgets/ui_kit.dart';
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
 import '../models/wallet_model.dart';
 import '../providers/settings_provider.dart';
 import '../providers/wallet_provider.dart';
-import '../main_scaffold.dart';
 import 'add_edit_wallet_screen.dart';
 import 'wallet_detail_screen.dart';
 
@@ -51,21 +51,14 @@ class _WalletsScreenState extends State<WalletsScreen>
               slivers: [
                 SliverToBoxAdapter(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                    child: _WalletSummaryCard(provider: provider),
+                    padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                    child: _WalletSummary(provider: provider),
                   ),
                 ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
-                    child: Text(
-                      'My Wallets',
-                      style: GoogleFonts.poppins(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-                      ),
-                    ),
+                const SliverToBoxAdapter(
+                  child: SectionHeader(
+                    'Your accounts',
+                    padding: EdgeInsets.fromLTRB(24, 28, 24, 12),
                   ),
                 ),
                 if (provider.wallets.isEmpty)
@@ -81,11 +74,11 @@ class _WalletsScreenState extends State<WalletsScreen>
                     sliver: SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) => Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
+                          padding: const EdgeInsets.only(bottom: 14),
                           child: _WalletTile(
                             wallet: provider.wallets[index],
-                            onTap: () => _openWalletDetail(
-                                provider.wallets[index]),
+                            onTap: () =>
+                                _openWalletDetail(provider.wallets[index]),
                           ),
                         ),
                         childCount: provider.wallets.length,
@@ -99,8 +92,6 @@ class _WalletsScreenState extends State<WalletsScreen>
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: _openAddWallet,
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
         elevation: 4,
         child: const Icon(Icons.add, size: 28),
       ),
@@ -112,19 +103,13 @@ class _WalletsScreenState extends State<WalletsScreen>
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       elevation: 0,
       scrolledUnderElevation: 0,
-      leading: IconButton(
-        icon: Icon(
-          Icons.menu_rounded,
-          color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-          size: 26,
-        ),
-        onPressed: () => mainScaffoldKey.currentState?.openDrawer(),
-      ),
+      centerTitle: true,
+      leading: roundBackButton(context),
       title: Text(
-        'Wallets',
-        style: GoogleFonts.poppins(
-          fontSize: 24,
-          fontWeight: FontWeight.w700,
+        'Accounts',
+        style: GoogleFonts.inter(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
           color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
         ),
       ),
@@ -147,178 +132,61 @@ class _WalletsScreenState extends State<WalletsScreen>
   }
 }
 
-// ─── Summary Card ──────────────────────────────────────────────────────────────
+// ─── Summary ───────────────────────────────────────────────────────────────────
 
-class _WalletSummaryCard extends StatelessWidget {
+/// Plain total at the top: grey label, big balance, quiet count.
+class _WalletSummary extends StatelessWidget {
   final WalletProvider provider;
-  const _WalletSummaryCard({required this.provider});
+  const _WalletSummary({required this.provider});
 
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withOpacity(0.35),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
+    final count = provider.activeWalletCount;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Total balance',
+          style: GoogleFonts.inter(
+            fontSize: 15,
+            color: AppUi.textSecondary(context),
           ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          // Decorative wallet icon (bottom right)
-          Positioned(
-            right: -10,
-            bottom: -14,
-            child: Icon(
-              Icons.account_balance_wallet_rounded,
-              size: 90,
-              color: Colors.white.withOpacity(0.12),
+        ),
+        const SizedBox(height: 6),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            CurrencyFormatter.format(provider.totalBalance,
+                symbol: settings.currencySymbol),
+            maxLines: 1,
+            softWrap: false,
+            style: GoogleFonts.inter(
+              fontSize: 38,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -1,
+              color: AppUi.textPrimary(context),
             ),
           ),
-          // Sparkle decorations
-          Positioned(
-            right: 28,
-            top: 8,
-            child: Icon(
-              Icons.auto_awesome,
-              size: 14,
-              color: Colors.white.withOpacity(0.7),
-            ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          count == 1 ? '1 account' : '$count accounts',
+          style: GoogleFonts.inter(
+            fontSize: 13.5,
+            color: AppUi.textSecondary(context),
           ),
-          Positioned(
-            left: 50,
-            bottom: 12,
-            child: Icon(
-              Icons.auto_awesome,
-              size: 10,
-              color: Colors.white.withOpacity(0.5),
-            ),
-          ),
-          // Content
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Total Balance
-              Expanded(
-                flex: 5,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Total Balance',
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        color: Colors.white.withOpacity(0.8),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        CurrencyFormatter.formatCompact(provider.totalBalance,
-                            symbol: settings.currencySymbol),
-                        style: GoogleFonts.poppins(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Vertical divider
-              Container(
-                width: 1,
-                height: 48,
-                color: Colors.white.withOpacity(0.3),
-                margin: const EdgeInsets.symmetric(horizontal: 14),
-              ),
-              // Active Wallets
-              Expanded(
-                flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Active Wallets',
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        color: Colors.white.withOpacity(0.8),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${provider.activeWalletCount}',
-                      style: GoogleFonts.poppins(
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Vertical divider
-              Container(
-                width: 1,
-                height: 48,
-                color: Colors.white.withOpacity(0.3),
-                margin: const EdgeInsets.symmetric(horizontal: 14),
-              ),
-              // This Month Transfers
-              Expanded(
-                flex: 5,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'This Month Transfers',
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        color: Colors.white.withOpacity(0.8),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        CurrencyFormatter.formatCompact(provider.thisMonthTransfers,
-                            symbol: settings.currencySymbol),
-                        style: GoogleFonts.poppins(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: -0.5,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-// ─── Wallet Tile ───────────────────────────────────────────────────────────────
+// ─── Account Card ──────────────────────────────────────────────────────────────
 
+/// Account card: round icon, name with "8254 • HNB" under it, and the
+/// balance large below.
 class _WalletTile extends StatelessWidget {
   final WalletModel wallet;
   final VoidCallback onTap;
@@ -328,102 +196,128 @@ class _WalletTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
     final status = wallet.status;
+    final money = CurrencyFormatter.format(wallet.balance,
+        symbol: settings.currencySymbol);
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // Icon box
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: wallet.lightColor,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(wallet.icon, color: wallet.color, size: 24),
-            ),
-            const SizedBox(width: 14),
-            // Name + balance
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    wallet.name,
-                    style: GoogleFonts.poppins(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppColors.cardRadius),
+        child: Ink(
+          padding: const EdgeInsets.fromLTRB(18, 18, 12, 20),
+          decoration: AppUi.cardDecoration(context),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        AccountBadge(wallet: wallet),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                wallet.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppUi.textPrimary(context),
+                                ),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                wallet.subtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 14,
+                                  color: AppUi.textSecondary(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    wallet.status == WalletStatus.installment
-                        ? '${CurrencyFormatter.format(wallet.balance, symbol: settings.currencySymbol)} due'
-                        : CurrencyFormatter.format(wallet.balance,
-                            symbol: settings.currencySymbol),
-                    style: GoogleFonts.poppins(
-                      fontSize: 13,
-                      color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+                    const SizedBox(height: 22),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              status == WalletStatus.installment
+                                  ? '$money due'
+                                  : money,
+                              maxLines: 1,
+                              softWrap: false,
+                              style: GoogleFonts.inter(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w600,
+                                letterSpacing: -0.4,
+                                color: AppUi.textPrimary(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                        // Only flag accounts that aren't simply available.
+                        if (status != WalletStatus.available) ...[
+                          const SizedBox(width: 10),
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text(
+                              status.displayName,
+                              style: GoogleFonts.inter(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: status.color,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            // Status badge
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: status.lightColor,
-                borderRadius: BorderRadius.circular(20),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: AppUi.textHint(context),
+                size: 24,
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: status.color,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    status.displayName,
-                    style: GoogleFonts.poppins(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: status.color,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            // Chevron
-            Icon(
-              Icons.chevron_right_rounded,
-              color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white,
-              size: 20,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Round badge with the account's icon in its colour.
+class AccountBadge extends StatelessWidget {
+  final WalletModel wallet;
+  final double size;
+  const AccountBadge({super.key, required this.wallet, this.size = 44});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: wallet.color.withValues(alpha: 0.16),
+        shape: BoxShape.circle,
+      ),
+      child: Icon(wallet.icon, color: wallet.color, size: size * 0.5),
     );
   }
 }
@@ -436,72 +330,15 @@ class _EmptyWallets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(36),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.darkPrimarySurface
-                  : AppColors.primarySurface,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.account_balance_wallet_outlined,
-              size: 36,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No Wallets Yet',
-            style: GoogleFonts.poppins(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Add your first wallet to start\ntracking your money',
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 20),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: onAdd,
-              icon: const Icon(Icons.add, size: 18),
-              label: Text(
-                'Add Wallet',
-                style: GoogleFonts.poppins(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                elevation: 0,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-            ),
-          ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.only(top: 40),
+      child: EmptyHero(
+        emoji: '👛',
+        title: 'No accounts yet',
+        message: 'Add a bank account, card or cash wallet.\n'
+            'Bank accounts also appear on their own from bank SMS.',
+        actionLabel: 'Add account',
+        onAction: onAdd,
       ),
     );
   }

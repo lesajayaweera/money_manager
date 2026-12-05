@@ -14,9 +14,11 @@ import 'providers/lend_borrow_provider.dart';
 import 'providers/otn_provider.dart';
 import 'providers/salary_plan_provider.dart';
 import 'providers/settings_provider.dart';
+import 'providers/sms_draft_provider.dart';
 import 'providers/transaction_provider.dart';
 import 'providers/wallet_provider.dart';
 import 'screens/splash_screen.dart';
+import 'services/budget_alert_service.dart';
 import 'services/database_service.dart';
 
 Future<void> main() async {
@@ -66,7 +68,14 @@ class MoneyManagerApp extends StatelessWidget {
           create: (_) => LendBorrowProvider()..loadEntries(),
         ),
         ChangeNotifierProvider(
-          create: (_) => CategoryProvider(),
+          create: (context) => CategoryProvider()
+            // A renamed category also renames it on saved transactions
+            // and budget lines; reload those so screens show the new name.
+            ..onCategoryRenamed = (() {
+              context.read<TransactionProvider>().loadAll();
+              context.read<BudgetProvider>().loadBudgets();
+            })
+            ..load(),
         ),
         ChangeNotifierProvider(
           create: (_) => WalletProvider()..loadWallets(),
@@ -80,6 +89,13 @@ class MoneyManagerApp extends StatelessWidget {
         ChangeNotifierProvider(
           create: (_) => OtnProvider()..load(),
         ),
+        ChangeNotifierProvider(
+          create: (context) => SmsDraftProvider()
+            // New or updated bank accounts from SMS show up in Accounts.
+            ..onAccountsChanged =
+                (() => context.read<WalletProvider>().loadWallets())
+            ..load(),
+        ),
       ],
       child: Consumer<SettingsProvider>(
         builder: (context, settings, _) {
@@ -92,9 +108,8 @@ class MoneyManagerApp extends StatelessWidget {
             statusBarColor: Colors.transparent,
             statusBarIconBrightness:
                 isDark ? Brightness.light : Brightness.dark,
-            systemNavigationBarColor: isDark
-                ? const Color(0xFF1C1C2E)
-                : Colors.white,
+            systemNavigationBarColor:
+                isDark ? const Color(0xFF1C1C2E) : Colors.white,
             systemNavigationBarIconBrightness:
                 isDark ? Brightness.light : Brightness.dark,
           );
@@ -102,12 +117,12 @@ class MoneyManagerApp extends StatelessWidget {
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: overlayStyle,
             child: MaterialApp(
+              scaffoldMessengerKey: rootMessengerKey,
               title: 'Money Manager',
               debugShowCheckedModeBanner: false,
               theme: AppTheme.lightTheme,
               darkTheme: AppTheme.darkTheme,
-              themeMode:
-                  isDark ? ThemeMode.dark : ThemeMode.light,
+              themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
               home: showInitialSplash
                   ? const SplashScreen()
                   : const MainScaffold(),

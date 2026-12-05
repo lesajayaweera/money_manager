@@ -202,6 +202,16 @@ class WalletModel {
   final WalletStatus status;
   final DateTime createdAt;
 
+  /// Bank this account was created for from SMS (e.g. 'HNB'), if any.
+  final String? bank;
+
+  /// Last 4 digits of the bank account or card this wallet tracks.
+  final String? accountLast4;
+
+  /// When the balance was last set from a bank SMS. Null for wallets whose
+  /// balance is only kept by hand.
+  final DateTime? balanceUpdatedAt;
+
   const WalletModel({
     this.id,
     required this.name,
@@ -213,7 +223,38 @@ class WalletModel {
     this.includeInTotal = true,
     this.status = WalletStatus.available,
     required this.createdAt,
+    this.bank,
+    this.accountLast4,
+    this.balanceUpdatedAt,
   });
+
+  /// True when the balance follows the bank's SMS.
+  bool get tracksSms => balanceUpdatedAt != null;
+
+  /// "HNB · ••8254" style label for accounts linked to a bank, else null.
+  String? get bankLabel {
+    final b = bank?.trim() ?? '';
+    final l = accountLast4?.trim() ?? '';
+    if (b.isEmpty && l.isEmpty) return null;
+    if (l.isEmpty) return b;
+    if (b.isEmpty) return '••$l';
+    return '$b · ••$l';
+  }
+
+  /// Short line under the account name: "8254 • HNB" for bank-linked
+  /// accounts, otherwise the account type ("Cash", "Bank Account").
+  String get subtitle {
+    final b = bank?.trim() ?? '';
+    final l = accountLast4?.trim() ?? '';
+    final parts = [if (l.isNotEmpty) l, if (b.isNotEmpty) b];
+    return parts.isEmpty ? type.displayName : parts.join(' • ');
+  }
+
+  /// "Ending with **** 8254" when the account digits are known.
+  String? get endingWith {
+    final l = accountLast4?.trim() ?? '';
+    return l.isEmpty ? null : 'Ending with **** $l';
+  }
 
   IconData get icon => WalletIconHelper.fromCodePoint(iconCodePoint);
   Color get color => Color(colorValue);
@@ -239,6 +280,9 @@ class WalletModel {
       'include_in_total': includeInTotal ? 1 : 0,
       'status': status.dbName,
       'created_at': createdAt.toIso8601String(),
+      'bank': bank,
+      'account_last4': accountLast4,
+      'balance_updated_at': balanceUpdatedAt?.toIso8601String(),
     };
   }
 
@@ -254,6 +298,11 @@ class WalletModel {
       includeInTotal: (map['include_in_total'] as int) == 1,
       status: WalletStatusExtension.fromDb(map['status'] as String),
       createdAt: DateTime.parse(map['created_at'] as String),
+      bank: map['bank'] as String?,
+      accountLast4: map['account_last4'] as String?,
+      balanceUpdatedAt: map['balance_updated_at'] == null
+          ? null
+          : DateTime.tryParse(map['balance_updated_at'] as String),
     );
   }
 
@@ -268,6 +317,9 @@ class WalletModel {
     bool? includeInTotal,
     WalletStatus? status,
     DateTime? createdAt,
+    String? bank,
+    String? accountLast4,
+    DateTime? balanceUpdatedAt,
   }) {
     return WalletModel(
       id: id ?? this.id,
@@ -280,6 +332,9 @@ class WalletModel {
       includeInTotal: includeInTotal ?? this.includeInTotal,
       status: status ?? this.status,
       createdAt: createdAt ?? this.createdAt,
+      bank: bank ?? this.bank,
+      accountLast4: accountLast4 ?? this.accountLast4,
+      balanceUpdatedAt: balanceUpdatedAt ?? this.balanceUpdatedAt,
     );
   }
 }
@@ -293,6 +348,82 @@ class WalletIconHelper {
   /// Returns the matching const [IconData] for a stored [codePoint], or the
   /// default wallet icon when the code point is not recognised.
   static IconData fromCodePoint(int codePoint) {
+    // Stored values are the icons' real code points (IconData.codePoint).
+    for (final icon in _known) {
+      if (icon.codePoint == codePoint) return icon;
+    }
+    return _legacy(codePoint);
+  }
+
+  static const List<IconData> _known = [
+    Icons.payments_rounded,
+    Icons.currency_rupee_rounded,
+    Icons.account_balance_wallet_rounded,
+    Icons.account_balance_rounded,
+    Icons.account_box_rounded,
+    Icons.credit_card_rounded,
+    Icons.savings_rounded,
+    Icons.business_center_rounded,
+    Icons.payment_rounded,
+    Icons.money_rounded,
+    Icons.monetization_on_rounded,
+    Icons.local_atm_rounded,
+    Icons.receipt_rounded,
+    Icons.account_circle_rounded,
+    Icons.home_rounded,
+    Icons.shopping_cart_rounded,
+    Icons.shopping_bag_rounded,
+    Icons.shopping_basket_rounded,
+    Icons.attach_money_rounded,
+    Icons.card_giftcard_rounded,
+    Icons.bar_chart_rounded,
+    Icons.show_chart_rounded,
+    Icons.trending_up_rounded,
+    Icons.trending_down_rounded,
+    Icons.school_rounded,
+    Icons.local_hospital_rounded,
+    Icons.local_dining_rounded,
+    Icons.local_gas_station_rounded,
+    Icons.local_grocery_store_rounded,
+    Icons.local_movies_rounded,
+    Icons.local_pharmacy_rounded,
+    Icons.local_shipping_rounded,
+    Icons.local_taxi_rounded,
+    Icons.local_cafe_rounded,
+    Icons.local_hotel_rounded,
+    Icons.park_rounded,
+    Icons.flight_rounded,
+    Icons.directions_car_rounded,
+    Icons.directions_bike_rounded,
+    Icons.directions_bus_rounded,
+    Icons.train_rounded,
+    Icons.subway_rounded,
+    Icons.phone_android_rounded,
+    Icons.laptop_rounded,
+    Icons.headset_rounded,
+    Icons.settings_rounded,
+    Icons.person_rounded,
+    Icons.group_rounded,
+    Icons.restaurant_rounded,
+    Icons.music_note_rounded,
+    Icons.emoji_events_rounded,
+    Icons.child_care_rounded,
+    Icons.pets_rounded,
+    Icons.photo_camera_rounded,
+    Icons.videocam_rounded,
+    Icons.build_rounded,
+    Icons.palette_rounded,
+    Icons.book_rounded,
+    Icons.lightbulb_rounded,
+    Icons.star_rounded,
+    Icons.favorite_rounded,
+    Icons.security_rounded,
+    Icons.lock_rounded,
+    Icons.shield_rounded,
+  ];
+
+  /// Older hard-coded values, kept so nothing saved with them changes.
+  static IconData _legacy(int codePoint) {
     switch (codePoint) {
       case 0xe152: return Icons.account_balance_wallet_rounded;
       case 0xe151: return Icons.account_balance_rounded;
@@ -372,6 +503,10 @@ class WalletTransfer {
   final String? note;
   final DateTime createdAt;
 
+  /// Full text of the bank SMS this transfer was created from (e.g. an ATM
+  /// withdrawal captured by SMS auto-capture). Null for manual transfers.
+  final String? smsBody;
+
   const WalletTransfer({
     this.id,
     required this.fromWalletId,
@@ -380,6 +515,7 @@ class WalletTransfer {
     required this.date,
     this.note,
     required this.createdAt,
+    this.smsBody,
   });
 
   Map<String, dynamic> toMap() {
@@ -391,6 +527,7 @@ class WalletTransfer {
       'date': date.toIso8601String(),
       'note': note,
       'created_at': createdAt.toIso8601String(),
+      'sms_body': smsBody,
     };
   }
 
@@ -403,6 +540,7 @@ class WalletTransfer {
       date: DateTime.parse(map['date'] as String),
       note: map['note'] as String?,
       createdAt: DateTime.parse(map['created_at'] as String),
+      smsBody: map['sms_body'] as String?,
     );
   }
 }

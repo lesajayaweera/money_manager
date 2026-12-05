@@ -6,14 +6,17 @@ import '../models/goal_model.dart';
 import '../models/lend_borrow_model.dart';
 import '../models/wallet_model.dart';
 import '../models/budget_model.dart';
+import '../models/sms_draft_model.dart';
+import '../models/category_model.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._internal();
   DatabaseService._internal();
 
   static const String _dbName = 'money_manager.db';
-  static const int _dbVersion = 11;
+  static const int _dbVersion = 18;
   static const String _tableName = 'transactions';
+  static const String _draftsTable = 'sms_drafts';
 
   Database? _db;
 
@@ -50,6 +53,7 @@ class DatabaseService {
         note TEXT,
         wallet_name TEXT NOT NULL DEFAULT 'Cash',
         lend_borrow_id INTEGER,
+        sms_body TEXT,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       )
     ''');
@@ -109,7 +113,10 @@ class DatabaseService {
         note TEXT,
         include_in_total INTEGER NOT NULL DEFAULT 1,
         status TEXT NOT NULL DEFAULT 'available',
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL,
+        bank TEXT,
+        account_last4 TEXT,
+        balance_updated_at TEXT
       )
     ''');
 
@@ -122,6 +129,7 @@ class DatabaseService {
         date TEXT NOT NULL,
         note TEXT,
         created_at TEXT NOT NULL,
+        sms_body TEXT,
         FOREIGN KEY (from_wallet_id) REFERENCES wallets(id) ON DELETE CASCADE,
         FOREIGN KEY (to_wallet_id) REFERENCES wallets(id) ON DELETE CASCADE
       )
@@ -132,7 +140,8 @@ class DatabaseService {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         total_amount REAL NOT NULL,
         start_date TEXT NOT NULL,
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL,
+        alert_percent INTEGER NOT NULL DEFAULT 80
       )
     ''');
 
@@ -146,6 +155,9 @@ class DatabaseService {
       )
     ''');
 
+    await _createSmsDraftsTable(db);
+    await _createCategoriesTable(db);
+
     // Seed with sample data
     await _seedSampleData(db);
   }
@@ -153,14 +165,16 @@ class DatabaseService {
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
       try {
-        await db.execute('ALTER TABLE $_tableName ADD COLUMN title TEXT NOT NULL DEFAULT ""');
+        await db.execute(
+            'ALTER TABLE $_tableName ADD COLUMN title TEXT NOT NULL DEFAULT ""');
       } catch (e) {
         // Ignore if column already exists
       }
     }
     if (oldVersion < 3) {
       try {
-        await db.execute('ALTER TABLE $_tableName ADD COLUMN created_at TEXT NOT NULL DEFAULT ""');
+        await db.execute(
+            'ALTER TABLE $_tableName ADD COLUMN created_at TEXT NOT NULL DEFAULT ""');
       } catch (e) {
         // Ignore if column already exists
       }
@@ -241,14 +255,16 @@ class DatabaseService {
     }
     if (oldVersion < 7) {
       try {
-        await db.execute('ALTER TABLE $_tableName ADD COLUMN wallet_name TEXT NOT NULL DEFAULT ""');
+        await db.execute(
+            'ALTER TABLE $_tableName ADD COLUMN wallet_name TEXT NOT NULL DEFAULT ""');
       } catch (e) {
         // Ignore if column already exists
       }
     }
     if (oldVersion < 8) {
       try {
-        await db.execute('ALTER TABLE goals ADD COLUMN wallet_name TEXT NOT NULL DEFAULT ""');
+        await db.execute(
+            'ALTER TABLE goals ADD COLUMN wallet_name TEXT NOT NULL DEFAULT ""');
       } catch (e) {
         // Ignore if column already exists
       }
@@ -303,6 +319,124 @@ class DatabaseService {
         ''');
       } catch (_) {}
     }
+    if (oldVersion < 12) {
+      try {
+        await _createSmsDraftsTable(db);
+      } catch (_) {}
+    }
+    if (oldVersion < 13) {
+      try {
+        await db.execute(
+          'ALTER TABLE $_draftsTable ADD COLUMN draft_kind TEXT NOT NULL DEFAULT \'expense\'',
+        );
+      } catch (_) {}
+    }
+    if (oldVersion < 14) {
+      try {
+        await db.execute(
+          'ALTER TABLE $_draftsTable ADD COLUMN original_body TEXT NOT NULL DEFAULT \'\'',
+        );
+      } catch (_) {}
+    }
+    if (oldVersion < 15) {
+      // Keep the source SMS text on saved transactions / transfers so the
+      // transaction detail screen can show it.
+      for (final sql in [
+        'ALTER TABLE $_tableName ADD COLUMN sms_body TEXT',
+        'ALTER TABLE wallet_transfers ADD COLUMN sms_body TEXT',
+      ]) {
+        try {
+          await db.execute(sql);
+        } catch (_) {}
+      }
+    }
+    if (oldVersion < 16) {
+      // Budget alert threshold (percent of the limit spent before warning).
+      try {
+        await db.execute(
+          'ALTER TABLE budgets ADD COLUMN alert_percent INTEGER NOT NULL DEFAULT 80',
+        );
+      } catch (_) {}
+    }
+    if (oldVersion < 17) {
+      // Accounts created from bank SMS: which bank and account they track,
+      // and when the balance was last taken from a message.
+      for (final sql in [
+        'ALTER TABLE wallets ADD COLUMN bank TEXT',
+        'ALTER TABLE wallets ADD COLUMN account_last4 TEXT',
+        'ALTER TABLE wallets ADD COLUMN balance_updated_at TEXT',
+        'ALTER TABLE $_draftsTable ADD COLUMN account_last4 TEXT',
+      ]) {
+        try {
+          await db.execute(sql);
+        } catch (_) {}
+      }
+    }
+    if (oldVersion < 18) {
+      // Categories used to live only in memory; keep them from now on.
+      await _createCategoriesTable(db);
+    }
+  }
+
+  /// Creates the categories table and fills it with the built-in categories
+  /// the first time.
+  Future<void> _createCategoriesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL,
+        icon INTEGER NOT NULL,
+        color INTEGER NOT NULL,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        parent_category TEXT,
+        subcategories TEXT NOT NULL DEFAULT '',
+        monthly_budget REAL,
+        note TEXT,
+        include_in_reports INTEGER NOT NULL DEFAULT 1,
+        show_on_dashboard INTEGER NOT NULL DEFAULT 1,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        usage_count INTEGER NOT NULL DEFAULT 0,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    final count = Sqflite.firstIntValue(
+            await db.rawQuery('SELECT COUNT(*) FROM categories')) ??
+        0;
+    if (count > 0) return;
+    final batch = db.batch();
+    var order = 0;
+    for (final c in [
+      ...AppCategory.defaultExpenseCategories,
+      ...AppCategory.defaultIncomeCategories,
+    ]) {
+      batch.insert('categories', c.toMap(sortOrder: order++));
+    }
+    await batch.commit(noResult: true);
+  }
+
+  Future<void> _createSmsDraftsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS $_draftsTable (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        sender TEXT NOT NULL,
+        bank TEXT NOT NULL,
+        raw_body TEXT NOT NULL,
+        original_body TEXT NOT NULL DEFAULT '',
+        title TEXT NOT NULL DEFAULT '',
+        amount REAL NOT NULL DEFAULT 0,
+        tx_type TEXT NOT NULL,
+        draft_kind TEXT NOT NULL DEFAULT 'expense',
+        category TEXT NOT NULL DEFAULT 'Other',
+        wallet_name TEXT NOT NULL DEFAULT 'Cash',
+        account_last4 TEXT,
+        transaction_date TEXT,
+        status TEXT NOT NULL DEFAULT 'draft',
+        dedup_key TEXT NOT NULL UNIQUE,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
+      )
+    ''');
   }
 
   Future<void> _seedSampleWallets(Database db) async {
@@ -327,7 +461,6 @@ class DatabaseService {
       await db.insert('wallets', w);
     }
   }
-
 
   Future<void> _seedSampleData(Database db) async {
     final now = DateTime.now();
@@ -366,7 +499,8 @@ class DatabaseService {
         'amount': 300.0,
         'type': 'expense',
         'category': 'Transport',
-        'date': DateTime(now.year, now.month, now.day - 1 < 1 ? 1 : now.day - 1).toIso8601String(),
+        'date': DateTime(now.year, now.month, now.day - 1 < 1 ? 1 : now.day - 1)
+            .toIso8601String(),
         'note': 'Auto rickshaw',
         'created_at': DateTime.now().toIso8601String(),
       },
@@ -413,7 +547,8 @@ class DatabaseService {
 
   Future<void> deleteTransactionsByLendBorrowId(int lendBorrowId) async {
     final db = await database;
-    await db.delete(_tableName, where: 'lend_borrow_id = ?', whereArgs: [lendBorrowId]);
+    await db.delete(_tableName,
+        where: 'lend_borrow_id = ?', whereArgs: [lendBorrowId]);
   }
 
   Future<void> clearAllTransactions() async {
@@ -435,7 +570,8 @@ class DatabaseService {
   Future<void> clearAllWallets() async {
     final db = await database;
     await db.delete('wallets', where: 'name != ?', whereArgs: ['Cash']);
-    await db.rawUpdate('UPDATE wallets SET balance = 0 WHERE name = ?', ['Cash']);
+    await db
+        .rawUpdate('UPDATE wallets SET balance = 0 WHERE name = ?', ['Cash']);
     await db.delete('wallet_transfers');
   }
 
@@ -616,6 +752,69 @@ class DatabaseService {
     return results;
   }
 
+  // ─── Categories ───────────────────────────────────────────────────────────
+
+  Future<List<AppCategory>> getAllCategories() async {
+    final db = await database;
+    final rows = await db.query('categories', orderBy: 'sort_order, id');
+    return rows.map(AppCategory.fromMap).toList();
+  }
+
+  Future<int> insertCategory(AppCategory c) async {
+    final db = await database;
+    final next = Sqflite.firstIntValue(await db.rawQuery(
+            'SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories')) ??
+        0;
+    final map = c.toMap(sortOrder: next)..remove('id');
+    return db.insert('categories', map);
+  }
+
+  /// Saves [updated] over [old]. A new name is carried over to the
+  /// transactions (and budget lines) that used the old one, so nothing
+  /// ends up filed under a category that no longer exists.
+  Future<void> updateCategory(AppCategory old, AppCategory updated) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final map = updated.toMap()..remove('id');
+      if (old.id != null) {
+        await txn
+            .update('categories', map, where: 'id = ?', whereArgs: [old.id]);
+      } else {
+        await txn.update('categories', map,
+            where: 'name = ? AND type = ?',
+            whereArgs: [old.name, old.type.name]);
+      }
+      // Only a rename is carried over: a transaction's own type (and so
+      // every balance) never changes because its category did.
+      if (old.name != updated.name && old.type == updated.type) {
+        await txn.update(
+          _tableName,
+          {'category': updated.name},
+          where: 'category = ? AND type = ?',
+          whereArgs: [old.name, old.type.name],
+        );
+        if (old.type == CategoryType.expense) {
+          await txn.update(
+            'budget_categories',
+            {'category_name': updated.name},
+            where: 'category_name = ?',
+            whereArgs: [old.name],
+          );
+        }
+      }
+    });
+  }
+
+  Future<void> deleteCategory(AppCategory c) async {
+    final db = await database;
+    if (c.id != null) {
+      await db.delete('categories', where: 'id = ?', whereArgs: [c.id]);
+    } else {
+      await db.delete('categories',
+          where: 'name = ? AND type = ?', whereArgs: [c.name, c.type.name]);
+    }
+  }
+
   Future<void> closeDatabase() async {
     final db = _db;
     if (db != null) {
@@ -629,12 +828,14 @@ class DatabaseService {
   Future<int> insertGoal(GoalModel goal) async {
     final db = await database;
     final map = goal.toMap();
-    return db.insert('goals', map, conflictAlgorithm: ConflictAlgorithm.replace);
+    return db.insert('goals', map,
+        conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
   Future<int> updateGoal(GoalModel goal) async {
     final db = await database;
-    return db.update('goals', goal.toMap(), where: 'id = ?', whereArgs: [goal.id]);
+    return db
+        .update('goals', goal.toMap(), where: 'id = ?', whereArgs: [goal.id]);
   }
 
   Future<int> deleteGoal(int id) async {
@@ -805,8 +1006,8 @@ class DatabaseService {
 
   Future<void> deleteBudget(int id) async {
     final db = await database;
-    await db.delete('budget_categories',
-        where: 'budget_id = ?', whereArgs: [id]);
+    await db
+        .delete('budget_categories', where: 'budget_id = ?', whereArgs: [id]);
     await db.delete('budgets', where: 'id = ?', whereArgs: [id]);
   }
 
@@ -816,8 +1017,8 @@ class DatabaseService {
     final List<BudgetModel> result = [];
     for (final row in budgetRows) {
       final id = row['id'] as int;
-      final catRows = await db.query('budget_categories',
-          where: 'budget_id = ?', whereArgs: [id]);
+      final catRows = await db
+          .query('budget_categories', where: 'budget_id = ?', whereArgs: [id]);
       final cats = catRows.map(BudgetCategoryAllocation.fromMap).toList();
       result.add(BudgetModel.fromMap(row, cats));
     }
@@ -839,8 +1040,8 @@ class DatabaseService {
     if (budgetRows.isEmpty) return null;
     final row = budgetRows.first;
     final id = row['id'] as int;
-    final catRows = await db.query('budget_categories',
-        where: 'budget_id = ?', whereArgs: [id]);
+    final catRows = await db
+        .query('budget_categories', where: 'budget_id = ?', whereArgs: [id]);
     final cats = catRows.map(BudgetCategoryAllocation.fromMap).toList();
     return BudgetModel.fromMap(row, cats);
   }
@@ -856,18 +1057,39 @@ class DatabaseService {
     return getBudgetSpending(year, month);
   }
 
+  /// The budget that applies to [year]/[month]: the one starting in that
+  /// month, or else the most recent budget that started before it. Budgets
+  /// therefore repeat every month until a newer one replaces them.
+  Future<BudgetModel?> getEffectiveBudget(int year, int month) async {
+    final db = await database;
+    final end = DateTime(year, month + 1, 1).toIso8601String();
+    final budgetRows = await db.query(
+      'budgets',
+      where: 'start_date < ?',
+      whereArgs: [end],
+      orderBy: 'start_date DESC, id DESC',
+      limit: 1,
+    );
+    if (budgetRows.isEmpty) return null;
+    final row = budgetRows.first;
+    final id = row['id'] as int;
+    final catRows = await db
+        .query('budget_categories', where: 'budget_id = ?', whereArgs: [id]);
+    final cats = catRows.map(BudgetCategoryAllocation.fromMap).toList();
+    return BudgetModel.fromMap(row, cats);
+  }
+
   Future<BudgetModel?> getLatestBudget() async {
     final db = await database;
     // BUG 4 FIX: order by id DESC (creation order), not start_date DESC.
     // A budget with an older start_date (e.g. a historical entry) should not
     // displace a more recently created budget.
-    final budgetRows = await db.query('budgets',
-        orderBy: 'id DESC', limit: 1);
+    final budgetRows = await db.query('budgets', orderBy: 'id DESC', limit: 1);
     if (budgetRows.isEmpty) return null;
     final row = budgetRows.first;
     final id = row['id'] as int;
-    final catRows = await db.query('budget_categories',
-        where: 'budget_id = ?', whereArgs: [id]);
+    final catRows = await db
+        .query('budget_categories', where: 'budget_id = ?', whereArgs: [id]);
     final cats = catRows.map(BudgetCategoryAllocation.fromMap).toList();
     return BudgetModel.fromMap(row, cats);
   }
@@ -876,5 +1098,96 @@ class DatabaseService {
     final db = await database;
     await db.delete('budget_categories');
     await db.delete('budgets');
+  }
+
+  // ─── SMS Drafts CRUD ────────────────────────────────────────────────────────────
+
+  /// Inserts a draft, silently ignoring rows whose dedup_key already exists
+  /// (i.e. the same bank SMS was already captured and is saved or dismissed).
+  Future<int> insertSmsDraft(SmsDraftModel draft) async {
+    final db = await database;
+    return db.insert(_draftsTable, draft.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.ignore);
+  }
+
+  Future<int> updateSmsDraft(SmsDraftModel draft) async {
+    final db = await database;
+    return db.update(_draftsTable, draft.toMap(),
+        where: 'id = ?', whereArgs: [draft.id]);
+  }
+
+  /// The original SMS body of the draft with [dedupKey], '' when it was
+  /// saved without one, or null when there is no such draft.
+  Future<String?> getSmsDraftOriginalBody(String dedupKey) async {
+    final db = await database;
+    final rows = await db.query(_draftsTable,
+        columns: ['original_body'],
+        where: 'dedup_key = ?',
+        whereArgs: [dedupKey],
+        limit: 1);
+    if (rows.isEmpty) return null;
+    return rows.first['original_body'] as String? ?? '';
+  }
+
+  /// Gives a draft saved without a date the message's date.
+  Future<void> backfillDraftDate(String dedupKey, DateTime date) async {
+    final db = await database;
+    await db.update(
+      _draftsTable,
+      {'transaction_date': date.toIso8601String()},
+      where: 'dedup_key = ? AND transaction_date IS NULL',
+      whereArgs: [dedupKey],
+    );
+  }
+
+  /// Fills in the original SMS body for an existing draft captured before
+  /// original bodies were stored. Does nothing when already populated.
+  Future<void> backfillOriginalBody(
+      String dedupKey, String originalBody) async {
+    if (originalBody.isEmpty) return;
+    final db = await database;
+    await db.update(
+      _draftsTable,
+      {
+        'original_body': originalBody,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      where: "dedup_key = ? AND (original_body IS NULL OR original_body = '')",
+      whereArgs: [dedupKey],
+    );
+  }
+
+  Future<void> markDraftStatus(int id, SmsDraftStatus status) async {
+    final db = await database;
+    await db.update(
+      _draftsTable,
+      {'status': status.name, 'updated_at': DateTime.now().toIso8601String()},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<List<SmsDraftModel>> getSmsDrafts({SmsDraftStatus? status}) async {
+    final db = await database;
+    final rows = status == null
+        ? await db.query(_draftsTable, orderBy: 'created_at DESC')
+        : await db.query(_draftsTable,
+            where: 'status = ?',
+            whereArgs: [status.name],
+            orderBy: 'created_at DESC');
+    return rows.map(SmsDraftModel.fromMap).toList();
+  }
+
+  Future<int> countSmsDraftsByStatus(SmsDraftStatus status) async {
+    final db = await database;
+    final result = await db.rawQuery(
+        'SELECT COUNT(*) as c FROM $_draftsTable WHERE status = ?',
+        [status.name]);
+    return (result.first['c'] as num).toInt();
+  }
+
+  Future<void> clearAllSmsDrafts() async {
+    final db = await database;
+    await db.delete(_draftsTable);
   }
 }

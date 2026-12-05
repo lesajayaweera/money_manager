@@ -46,6 +46,34 @@ class BudgetProvider extends ChangeNotifier {
       ? _spentAmount - _currentBudget!.totalAmount
       : 0;
 
+  /// True when [currentBudget] started in an earlier month and is being
+  /// repeated for [selectedMonth] (no budget of its own this month).
+  bool get isRepeatedBudget =>
+      _currentBudget != null &&
+      (_currentBudget!.startDate.year != _selectedMonth.year ||
+          _currentBudget!.startDate.month != _selectedMonth.month);
+
+  /// Spending has reached the alert threshold but not the limit yet.
+  bool get isNearLimit =>
+      _currentBudget != null &&
+      !isOverBudget &&
+      _currentBudget!.totalAmount > 0 &&
+      _spentAmount >= _currentBudget!.alertAmount;
+
+  /// Category names whose spending reached the alert threshold (including
+  /// those already over their limit).
+  List<String> get categoriesNearLimit {
+    final budget = _currentBudget;
+    if (budget == null) return const [];
+    return [
+      for (final c in budget.categories)
+        if (c.allocatedAmount > 0 &&
+            (_categorySpending[c.categoryName] ?? 0) >=
+                c.allocatedAmount * budget.alertPercent / 100)
+          c.categoryName,
+    ];
+  }
+
   // ── Month navigation ────────────────────────────────────────────────────────
 
   Future<void> setSelectedMonth(DateTime month) async {
@@ -67,7 +95,8 @@ class BudgetProvider extends ChangeNotifier {
   }
 
   Future<void> _loadBudgetForMonth() async {
-    _currentBudget = await _db.getBudgetByMonth(
+    // Budgets repeat: use this month's own budget, else the latest earlier one.
+    _currentBudget = await _db.getEffectiveBudget(
         _selectedMonth.year, _selectedMonth.month);
     await _loadSpending();
     notifyListeners();
@@ -114,6 +143,7 @@ class BudgetProvider extends ChangeNotifier {
                   ))
               .toList(),
           createdAt: existing.createdAt,
+          alertPercent: budget.alertPercent,
         );
         await _db.updateBudget(updated);
       } else {
@@ -140,12 +170,90 @@ class BudgetProvider extends ChangeNotifier {
     }
   }
 
+  // ── Simple per-limit editing (Create Budget flow) ───────────────────────────
+
+  /// The budget to edit for [_selectedMonth]: this month's own budget, a
+  /// copy of a repeating earlier one (so earlier months keep their limits),
+  /// or a new empty budget.
+  Future<BudgetModel> _editableBudget() async {
+    final y = _selectedMonth.year, m = _selectedMonth.month;
+    final current = await _db.getEffectiveBudget(y, m);
+    if (current == null) {
+      return BudgetModel(
+        totalAmount: 0,
+        startDate: DateTime(y, m, 1),
+        categories: const [],
+        createdAt: DateTime.now().toIso8601String(),
+      );
+    }
+    final ownMonth =
+        current.startDate.year == y && current.startDate.month == m;
+    return ownMonth ? current : current.asNewBudgetFor(_selectedMonth);
+  }
+
+  /// Sets (or with [amount] <= 0, removes) the limit for one category.
+  /// The overall limit grows to cover all category limits when needed.
+  /// Returns the saved budget.
+  Future<BudgetModel?> setCategoryLimit(String category, double amount) async {
+    final b = await _editableBudget();
+    final cats = [
+      for (final c in b.categories)
+        if (c.categoryName != category) c,
+      if (amount > 0)
+        BudgetCategoryAllocation(
+          budgetId: b.id ?? 0,
+          categoryName: category,
+          allocatedAmount: amount,
+        ),
+    ];
+    final sum = cats.fold<double>(0, (s, c) => s + c.allocatedAmount);
+    return _saveEdited(b, cats, total: b.totalAmount < sum ? sum : b.totalAmount);
+  }
+
+  /// Sets the overall monthly limit and the alert point.
+  Future<BudgetModel?> setOverallLimit(double amount, {int? alertPercent}) async {
+    final b = await _editableBudget();
+    return _saveEdited(b, b.categories,
+        total: amount, alertPercent: alertPercent ?? b.alertPercent);
+  }
+
+  Future<BudgetModel?> _saveEdited(
+    BudgetModel b,
+    List<BudgetCategoryAllocation> cats, {
+    required double total,
+    int? alertPercent,
+  }) async {
+    final y = _selectedMonth.year, m = _selectedMonth.month;
+    if (total <= 0 && cats.isEmpty) {
+      // Nothing left: remove this month's own budget if it has one.
+      if (b.id != null) await _db.deleteBudget(b.id!);
+      await loadBudgets();
+      return null;
+    }
+    await saveBudget(BudgetModel(
+      id: b.id,
+      totalAmount: total,
+      startDate: DateTime(y, m, 1),
+      categories: cats,
+      createdAt: b.createdAt,
+      alertPercent: alertPercent ?? b.alertPercent,
+    ));
+    return _db.getBudgetByMonth(y, m);
+  }
+
+  /// Per-category spending in the month before [_selectedMonth], used as a
+  /// hint ("Rs. 874 last month") when choosing limits.
+  Future<Map<String, double>> lastMonthSpending() {
+    final prev = DateTime(_selectedMonth.year, _selectedMonth.month - 1, 1);
+    return _db.getBudgetCategorySpendingForMonth(prev.year, prev.month);
+  }
+
   Future<void> deleteBudget(int id) async {
     await _db.deleteBudget(id);
     await loadBudgets();
   }
 
-  /// Called by BudgetsScreen / CreateBudgetScreen after a budget is edited
+  /// Called by BudgetsScreen / BudgetSetupScreen after a budget is edited
   /// directly, so the caller can also trigger a SalaryPlan sync. Returns
   /// the saved/updated BudgetModel for use in the sync.
   Future<BudgetModel?> getBudgetForMonth(int year, int month) async {

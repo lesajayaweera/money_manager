@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../models/transaction_model.dart';
+import '../services/budget_alert_service.dart';
 import '../services/database_service.dart';
 
 enum TransactionFilter { all, income, expense, today, thisMonth }
@@ -11,13 +12,22 @@ class DashboardSummary {
   final double remainingBudget;
   final double todaySpending;
 
+  /// This month's budget limit (0 when there is no budget) and what has
+  /// been spent against it, for the Home budget card.
+  final double budgetLimit;
+  final double budgetSpent;
+
   const DashboardSummary({
     required this.totalBalance,
     required this.monthlyIncome,
     required this.monthlyExpenses,
     required this.remainingBudget,
     required this.todaySpending,
+    this.budgetLimit = 0,
+    this.budgetSpent = 0,
   });
+
+  bool get hasBudget => budgetLimit > 0;
 
   static const DashboardSummary zero = DashboardSummary(
     totalBalance: 0,
@@ -122,8 +132,9 @@ class TransactionProvider extends ChangeNotifier {
       _db.getBudgetSpending(now.year, now.month),
     ]);
 
-    // Load the active budget's spending limit for the remaining-budget stat.
-    final activeBudget = await _db.getLatestBudget();
+    // Load this month's budget (budgets repeat until replaced) for the
+    // remaining-budget stat, so it matches the Budgets screen.
+    final activeBudget = await _db.getEffectiveBudget(now.year, now.month);
     final budgetLimit = activeBudget?.totalAmount ?? 0.0;
     final spentAmount = results[4];
     final remaining = budgetLimit == 0 ? 0.0 : (budgetLimit - spentAmount).clamp(0.0, budgetLimit);
@@ -134,6 +145,8 @@ class TransactionProvider extends ChangeNotifier {
       monthlyExpenses: results[2],
       remainingBudget: remaining,
       todaySpending: results[3],
+      budgetLimit: budgetLimit,
+      budgetSpent: spentAmount,
     );
     notifyListeners();
   }
@@ -141,9 +154,12 @@ class TransactionProvider extends ChangeNotifier {
 
   Future<void> addTransaction(TransactionModel tx) async {
     try {
+      final before = await BudgetAlertService.snapshot(tx);
       await _db.insertTransaction(tx);
       await _loadTransactions();
       await _loadSummary();
+      // Warn if this expense crossed the budget's alert point or limit.
+      await BudgetAlertService.checkAfter(tx, before);
     } catch (e) {
       _error = e.toString();
       notifyListeners();

@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import '../models/goal_model.dart';
 import '../models/transaction_model.dart';
-import '../models/wallet_model.dart';
 import '../services/database_service.dart';
 
 class GoalProvider extends ChangeNotifier {
@@ -100,17 +99,8 @@ class GoalProvider extends ChangeNotifier {
         final wallet = wallets.where((w) => w.name == walletName).toList();
         if (wallet.isNotEmpty) {
           final w = wallet.first;
-          final updated = WalletModel(
-            id: w.id,
-            name: w.name,
-            type: w.type,
+          final updated = w.copyWith(
             balance: w.balance - entry.amount,
-            iconCodePoint: w.iconCodePoint,
-            colorValue: w.colorValue,
-            note: w.note,
-            includeInTotal: w.includeInTotal,
-            status: w.status,
-            createdAt: w.createdAt,
           );
           await _db.updateWallet(updated);
         }

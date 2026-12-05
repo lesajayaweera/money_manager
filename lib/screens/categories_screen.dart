@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../core/constants/app_colors.dart';
+
+import '../core/utils/currency_formatter.dart';
 import '../models/category_model.dart';
+import '../models/transaction_model.dart';
 import '../providers/category_provider.dart';
+import '../providers/settings_provider.dart';
+import '../providers/transaction_provider.dart';
+import '../widgets/form_rows.dart';
+import '../widgets/ui_kit.dart';
 import 'add_edit_category_screen.dart';
 import 'category_detail_screen.dart';
 
-enum _CatFilter { all, defaultCat, custom }
-
+/// All expense or income categories, each with what was spent (or earned)
+/// in it last month, busiest first, so the list doubles as a quick picture
+/// of where money goes.
 class CategoriesScreen extends StatefulWidget {
   final CategoryType initialType;
 
@@ -21,401 +28,368 @@ class CategoriesScreen extends StatefulWidget {
   State<CategoriesScreen> createState() => _CategoriesScreenState();
 }
 
-class _CategoriesScreenState extends State<CategoriesScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-  _CatFilter _filter = _CatFilter.all;
-  String _search = '';
+class _CategoriesScreenState extends State<CategoriesScreen> {
+  late CategoryType _type;
   final _searchCtrl = TextEditingController();
+  String _search = '';
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(
-      length: 2,
-      vsync: this,
-      initialIndex: widget.initialType == CategoryType.expense ? 0 : 1,
-    );
-    _tabController.addListener(() => setState(() {}));
+    _type = widget.initialType;
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
 
-  CategoryType get _currentType =>
-      _tabController.index == 0 ? CategoryType.expense : CategoryType.income;
+  bool get _isExpense => _type == CategoryType.expense;
 
-  List<AppCategory> _filtered(List<AppCategory> cats) {
-    var list = cats;
-    if (_filter == _CatFilter.defaultCat) {
-      list = list.where((c) => c.isDefault).toList();
-    } else if (_filter == _CatFilter.custom) {
-      list = list.where((c) => !c.isDefault).toList();
+  /// Totals per category name for the previous calendar month.
+  Map<String, double> _lastMonthTotals(List<TransactionModel> txs) {
+    final now = DateTime.now();
+    final start = DateTime(now.year, now.month - 1, 1);
+    final end = DateTime(now.year, now.month, 1);
+    final want = _isExpense ? TransactionType.expense : TransactionType.income;
+    final totals = <String, double>{};
+    for (final t in txs) {
+      if (t.type != want) continue;
+      if (t.date.isBefore(start) || !t.date.isBefore(end)) continue;
+      totals[t.category] = (totals[t.category] ?? 0) + t.amount;
     }
-    if (_search.isNotEmpty) {
-      list = list
-          .where((c) => c.name.toLowerCase().contains(_search.toLowerCase()))
-          .toList();
-    }
-    return list;
+    return totals;
+  }
+
+  Future<void> _openNew({String? name}) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            AddEditCategoryScreen(initialType: _type, initialName: name),
+      ),
+    );
+  }
+
+  Future<void> _openDetail(AppCategory cat) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => CategoryDetailScreen(category: cat)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<CategoryProvider>();
-    final isExpense = _currentType == CategoryType.expense;
-    final allCats = isExpense
-        ? provider.expenseCategories
-        : provider.incomeCategories;
-    final displayCats = _filtered(allCats);
+    final symbol = context.watch<SettingsProvider>().currencySymbol;
+    final totals =
+        _lastMonthTotals(context.watch<TransactionProvider>().allTransactions);
+
+    final all =
+        _isExpense ? provider.expenseCategories : provider.incomeCategories;
+    final q = _search.trim().toLowerCase();
+    final shown = all
+        .where((c) => q.isEmpty || c.name.toLowerCase().contains(q))
+        .toList()
+      ..sort((a, b) {
+        final byAmount = (totals[b.name] ?? 0).compareTo(totals[a.name] ?? 0);
+        return byAmount != 0
+            ? byAmount
+            : a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+    final exact = all.any((c) => c.name.toLowerCase() == q);
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      appBar: _buildAppBar(isExpense),
-      body: Column(
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leadingWidth: 64,
+        leading: Center(child: roundBackButton(context)),
+        title: Text(
+          'Categories',
+          style: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppUi.textPrimary(context),
+          ),
+        ),
+        centerTitle: true,
+      ),
+      body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         children: [
-          // ── Search ──────────────────────────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: _SearchBar(
-              controller: _searchCtrl,
-              hint: isExpense
-                  ? 'Search expense categories'
-                  : 'Search income categories',
-              onChanged: (v) => setState(() => _search = v),
+          FormSegmented<CategoryType>(
+            options: const [
+              (CategoryType.expense, 'Expense'),
+              (CategoryType.income, 'Income'),
+            ],
+            selected: _type,
+            onChanged: (t) => setState(() => _type = t),
+          ),
+          const SizedBox(height: 16),
+          _SearchField(
+            controller: _searchCtrl,
+            hint: _isExpense
+                ? 'Search expense categories'
+                : 'Search income categories',
+            onChanged: (v) => setState(() => _search = v),
+          ),
+          SectionHeader(
+            q.isEmpty ? 'All categories' : 'Results',
+            padding: const EdgeInsets.fromLTRB(4, 24, 4, 10),
+            trailing: Text(
+              '${shown.length}',
+              style: GoogleFonts.inter(
+                  fontSize: 14, color: AppUi.textSecondary(context)),
             ),
           ),
-
-          const SizedBox(height: 8),
-
-          // ── All / Default / Custom chips ──────────────────────────────────
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-            child: Row(
-              children: _CatFilter.values.map((f) {
-                final labels = {
-                  _CatFilter.all: 'All',
-                  _CatFilter.defaultCat: 'Default',
-                  _CatFilter.custom: 'Custom',
-                };
-                final selected = _filter == f;
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: GestureDetector(
-                    onTap: () => setState(() => _filter = f),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 18, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? AppColors.primary
-                            : Theme.of(context).colorScheme.surface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: selected
-                              ? AppColors.primary
-                              : Theme.of(context).dividerColor,
-                        ),
-                      ),
-                      child: Text(
-                        labels[f]!,
-                        style: GoogleFonts.poppins(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: selected
-                              ? Colors.white
-                              : Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-
-          // ── List ──────────────────────────────────────────────────────────
-          Expanded(
-            child: displayCats.isEmpty
-                ? _EmptyState(isExpense: isExpense)
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
-                    itemCount: displayCats.length,
-                    itemBuilder: (ctx, i) {
-                      final cat = displayCats[i];
-                      return _CategoryTile(
-                        category: cat,
-                        onTap: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) =>
-                                  CategoryDetailScreen(category: cat),
-                            ),
-                          );
-                          setState(() {});
-                        },
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-
-      // ── Add Button ────────────────────────────────────────────────────────
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: SizedBox(
-            height: 54,
-            child: ElevatedButton.icon(
-              onPressed: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        AddEditCategoryScreen(initialType: _currentType),
-                  ),
-                );
-                setState(() {});
-              },
-              icon: const Icon(Icons.add_rounded, color: Colors.white),
-              label: Text(
-                isExpense ? 'Add Expense Category' : 'Add Income Category',
-                style: GoogleFonts.poppins(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  AppBar _buildAppBar(bool isExpense) {
-    return AppBar(
-      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      elevation: 0,
-      scrolledUnderElevation: 0,
-      leading: IconButton(
-        icon: Icon(Icons.arrow_back, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
-        onPressed: () => Navigator.pop(context),
-      ),
-      title: Text(
-        isExpense ? 'Expense Categories' : 'Income Categories',
-        style: GoogleFonts.poppins(
-          fontSize: 18,
-          fontWeight: FontWeight.w600,
-          color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-        ),
-      ),
-      centerTitle: true,
-      bottom: TabBar(
-        controller: _tabController,
-        labelColor: AppColors.primary,
-        unselectedLabelColor: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey,
-        indicatorColor: AppColors.primary,
-        labelStyle: GoogleFonts.poppins(fontWeight: FontWeight.w600, fontSize: 14),
-        unselectedLabelStyle: GoogleFonts.poppins(fontWeight: FontWeight.w400, fontSize: 14),
-        tabs: const [
-          Tab(text: 'Expense'),
-          Tab(text: 'Income'),
-        ],
-      ),
-      actions: [
-        IconButton(
-          icon: Icon(Icons.more_vert_rounded,
-              color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white),
-          onPressed: () {},
-        ),
-      ],
-    );
-  }
-}
-
-// ─── Sub Widgets ──────────────────────────────────────────────────────────────
-
-class _SearchBar extends StatelessWidget {
-  final TextEditingController controller;
-  final String hint;
-  final ValueChanged<String> onChanged;
-  const _SearchBar(
-      {required this.controller,
-      required this.hint,
-      required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFEEEEEE)),
-      ),
-      child: TextField(
-        controller: controller,
-        onChanged: onChanged,
-        style: GoogleFonts.poppins(fontSize: 14, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
-        decoration: InputDecoration(
-          hintText: hint,
-          hintStyle:
-              GoogleFonts.poppins(fontSize: 14, color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white),
-          prefixIcon: Icon(Icons.search_rounded,
-              color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white, size: 20),
-          border: InputBorder.none,
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryTile extends StatelessWidget {
-  final AppCategory category;
-  final VoidCallback onTap;
-  const _CategoryTile({required this.category, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 1),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(0),
-          border: const Border(
-            bottom: BorderSide(color: Color(0xFFF0F0F0), width: 1),
-          ),
-        ),
-        child: Row(
-          children: [
-            // Icon circle
+          if (shown.isEmpty)
+            _NoMatch(query: _search.trim())
+          else
             Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: category.color.withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(category.icon, color: category.color, size: 22),
-            ),
-            const SizedBox(width: 14),
-
-            // Name + tag
-            Expanded(
-              child: Row(
+              decoration: AppUi.cardDecoration(context),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
                 children: [
-                  Text(
-                    category.name,
-                    style: GoogleFonts.poppins(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+                  for (var i = 0; i < shown.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        indent: 80,
+                        color: AppUi.border(context),
+                      ),
+                    _CategoryRow(
+                      category: shown[i],
+                      lastMonth: totals[shown[i].name] ?? 0,
+                      isExpense: _isExpense,
+                      symbol: symbol,
+                      onTap: () => _openDetail(shown[i]),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  _Tag(isDefault: category.isDefault),
+                  ],
                 ],
               ),
             ),
-
-
-            const SizedBox(width: 8),
-            Icon(Icons.chevron_right_rounded,
-                color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white, size: 20),
+          if (q.isNotEmpty && !exact) ...[
+            const SizedBox(height: 12),
+            _CreateFromSearch(
+              name: _search.trim(),
+              onTap: () => _openNew(name: _search.trim()),
+            ),
           ],
-        ),
+          if (q.isEmpty)
+            FormHintText(
+              _isExpense
+                  ? 'Sorted by what you spent in each category last month.'
+                  : 'Sorted by what you earned in each category last month.',
+              padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+            ),
+        ],
+      ),
+      bottomNavigationBar: FormSaveButton(
+        label: 'New Category',
+        enabled: true,
+        busy: false,
+        onPressed: () => _openNew(),
       ),
     );
   }
 }
 
-class _Tag extends StatelessWidget {
-  final bool isDefault;
-  const _Tag({required this.isDefault});
+// ── Pieces ──────────────────────────────────────────────────────────────────
+
+class _SearchField extends StatelessWidget {
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  const _SearchField({
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      height: 50,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: isDefault
-            ? AppColors.income.withValues(alpha: 0.12)
-            : Theme.of(context).brightness == Brightness.dark ? AppColors.darkSurface2 : const Color(0xFFF0F0F5),
-        borderRadius: BorderRadius.circular(6),
+        color: AppUi.raised(context),
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Text(
-        isDefault ? 'Default' : 'Custom',
-        style: GoogleFonts.poppins(
-          fontSize: 11,
-          fontWeight: FontWeight.w500,
-          color: isDefault
-              ? AppColors.income
-              : Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+      child: Row(
+        children: [
+          Icon(Icons.search_rounded,
+              size: 22, color: AppUi.textSecondary(context)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              onChanged: onChanged,
+              textInputAction: TextInputAction.search,
+              style: GoogleFonts.inter(
+                  fontSize: 16, color: AppUi.textPrimary(context)),
+              decoration: bareInput(
+                hintText: hint,
+                hintStyle: GoogleFonts.inter(
+                    fontSize: 16, color: AppUi.textSecondary(context)),
+              ),
+            ),
+          ),
+          if (controller.text.isNotEmpty)
+            IconButton(
+              tooltip: 'Clear search',
+              icon: Icon(Icons.cancel_rounded,
+                  size: 20, color: AppUi.textSecondary(context)),
+              onPressed: () {
+                controller.clear();
+                onChanged('');
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CategoryRow extends StatelessWidget {
+  final AppCategory category;
+  final double lastMonth;
+  final bool isExpense;
+  final String symbol;
+  final VoidCallback onTap;
+
+  const _CategoryRow({
+    required this.category,
+    required this.lastMonth,
+    required this.isExpense,
+    required this.symbol,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final subtitle = lastMonth > 0
+        ? '${CurrencyFormatter.format(lastMonth, symbol: symbol)} last month'
+        : (isExpense ? 'No spending last month' : 'Nothing earned last month');
+
+    return Semantics(
+      button: true,
+      label: '${category.name}, $subtitle',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+          child: Row(
+            children: [
+              CategoryBadge(icon: category.icon, color: category.color),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      category.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: AppUi.textPrimary(context),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        color: AppUi.textSecondary(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(Icons.chevron_right_rounded,
+                  color: AppUi.textSecondary(context)),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _EmptyState extends StatelessWidget {
-  final bool isExpense;
-  const _EmptyState({required this.isExpense});
+class _NoMatch extends StatelessWidget {
+  final String query;
+  const _NoMatch({required this.query});
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: AppUi.cardDecoration(context),
+      child: Row(
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: Theme.of(context).brightness == Brightness.dark ? AppColors.darkPrimarySurface : AppColors.primarySurface,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.category_outlined,
-                color: AppColors.primary, size: 34),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No categories found',
-            style: GoogleFonts.poppins(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            isExpense
-                ? 'Add your first expense category'
-                : 'Add your first income category',
-            style: GoogleFonts.poppins(
-              fontSize: 13,
-              color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+          Icon(Icons.search_off_rounded, color: AppUi.textSecondary(context)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'No category called "$query".',
+              style: GoogleFonts.inter(
+                  fontSize: 15, color: AppUi.textSecondary(context)),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CreateFromSearch extends StatelessWidget {
+  final String name;
+  final VoidCallback onTap;
+  const _CreateFromSearch({required this.name, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppUi.border(context), width: 1.5),
+          ),
+          child: Row(
+            children: [
+              const FormRowIcon(Icons.add_rounded),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Text(
+                  'Create "$name"',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: AppUi.textPrimary(context)),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

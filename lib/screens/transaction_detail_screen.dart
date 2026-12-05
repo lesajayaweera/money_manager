@@ -10,6 +10,7 @@ import '../providers/category_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/wallet_provider.dart';
 import 'add_transaction_screen.dart';
+import '../widgets/ui_kit.dart';
 
 class TransactionDetailScreen extends StatefulWidget {
   final TransactionModel transaction;
@@ -17,7 +18,8 @@ class TransactionDetailScreen extends StatefulWidget {
   const TransactionDetailScreen({super.key, required this.transaction});
 
   @override
-  State<TransactionDetailScreen> createState() => _TransactionDetailScreenState();
+  State<TransactionDetailScreen> createState() =>
+      _TransactionDetailScreenState();
 }
 
 class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
@@ -32,6 +34,8 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   void _showOptions() {
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -57,14 +61,16 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: Theme.of(context).brightness == Brightness.dark ? AppColors.darkPrimarySurface : AppColors.primarySurface,
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.darkPrimarySurface
+                        : AppColors.primarySurface,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(Icons.edit_outlined,
                       color: AppColors.primary, size: 18),
                 ),
                 title: Text('Edit Transaction',
-                    style: GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
                 onTap: () async {
                   Navigator.pop(context);
                   final result = await Navigator.of(context).push<bool>(
@@ -98,9 +104,8 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                       color: AppColors.expense, size: 18),
                 ),
                 title: Text('Delete Transaction',
-                    style: GoogleFonts.poppins(
-                        color: AppColors.expense,
-                        fontWeight: FontWeight.w500)),
+                    style: GoogleFonts.inter(
+                        color: AppColors.expense, fontWeight: FontWeight.w500)),
                 onTap: () async {
                   Navigator.pop(context);
                   final confirm = await showDialog<bool>(
@@ -109,9 +114,11 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                       shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16)),
                       title: Text('Delete Transaction',
-                          style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
-                      content: Text('Are you sure you want to delete this transaction?',
-                          style: GoogleFonts.poppins()),
+                          style:
+                              GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                      content: Text(
+                          'Are you sure you want to delete this transaction?',
+                          style: GoogleFonts.inter()),
                       actions: [
                         TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
@@ -119,7 +126,8 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         TextButton(
                           onPressed: () => Navigator.pop(ctx, true),
                           child: Text('Delete',
-                              style: GoogleFonts.poppins(color: AppColors.expense)),
+                              style: GoogleFonts.inter(
+                                  color: AppColors.expense)),
                         ),
                       ],
                     ),
@@ -160,22 +168,27 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded,
+              color: Theme.of(context).textTheme.titleLarge?.color ??
+                  Colors.white),
           onPressed: () => Navigator.pop(context, true),
         ),
         title: Text(
           'Transaction Details',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+            color:
+                Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
           ),
         ),
         centerTitle: true,
         actions: [
           IconButton(
             icon: Icon(Icons.more_vert_rounded,
-                color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
+                color: Theme.of(context).textTheme.titleLarge?.color ??
+                    Colors.white),
             onPressed: _showOptions,
           ),
         ],
@@ -188,17 +201,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
+              decoration: AppUi.cardDecoration(context),
               child: Column(
                 children: [
                   Container(
@@ -213,21 +216,30 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                   const SizedBox(height: 16),
                   Text(
                     _tx.title,
-                    style: GoogleFonts.poppins(
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+                      color: Theme.of(context).textTheme.titleLarge?.color ??
+                          Colors.white,
                     ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    CurrencyFormatter.formatWithSign(_tx.signedAmount,
-                        symbol: settings.currencySymbol),
-                    style: GoogleFonts.poppins(
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                      color: _tx.isIncome ? AppColors.income : AppColors.expense,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      CurrencyFormatter.formatWithSign(_tx.signedAmount,
+                          symbol: settings.currencySymbol),
+                      maxLines: 1,
+                      softWrap: false,
+                      style: GoogleFonts.inter(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
+                        color:
+                            _tx.isIncome ? AppColors.income : AppColors.expense,
+                      ),
                     ),
                   ),
                 ],
@@ -237,17 +249,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
 
             // Details List
             Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
+              decoration: AppUi.cardDecoration(context),
               child: Column(
                 children: [
                   _buildDetailRow(
@@ -284,8 +286,71 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                 ],
               ),
             ),
+            if (_tx.hasSmsBody) ...[
+              const SizedBox(height: 16),
+              _buildSmsNote(_tx.smsBody!.trim()),
+            ],
           ],
         ),
+      ),
+    );
+  }
+
+  /// Notes card showing the bank SMS an auto-captured transaction came from.
+  Widget _buildSmsNote(String message) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodyMedium?.color ?? Colors.white;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.sms_outlined, size: 20, color: muted),
+              const SizedBox(width: 12),
+              Text(
+                'Notes · SMS message',
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: muted,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: theme.brightness == Brightness.dark
+                  ? AppColors.darkPrimarySurface
+                  : AppColors.primarySurface,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: SelectableText(
+              message,
+              style: GoogleFonts.inter(
+                fontSize: 13.5,
+                height: 1.5,
+                color: theme.textTheme.titleLarge?.color ?? Colors.white,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -296,13 +361,17 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white),
+          Icon(icon,
+              size: 20,
+              color: Theme.of(context).textTheme.bodyMedium?.color ??
+                  Colors.white),
           const SizedBox(width: 12),
           Text(
             label,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
               fontSize: 15,
-              color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+              color:
+                  Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
               fontWeight: FontWeight.w500,
             ),
           ),
@@ -311,9 +380,10 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
             child: Text(
               value,
               textAlign: TextAlign.right,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 15,
-                color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+                color: Theme.of(context).textTheme.titleLarge?.color ??
+                    Colors.white,
                 fontWeight: FontWeight.w600,
               ),
             ),

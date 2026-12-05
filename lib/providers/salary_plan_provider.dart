@@ -81,7 +81,7 @@ class SalaryPlanProvider extends ChangeNotifier {
 
   // ── Two-way sync: Budget → Plan ────────────────────────────────────────────
   //
-  // Called by CreateBudgetScreen / BudgetsScreen after a manual budget edit.
+  // Called by BudgetSetupScreen after a manual budget edit.
   // Finds the SalaryPlan that covers the same calendar month as [budget] and
   // updates its CATEGORY-type allocations to match the budget categories.
   //
@@ -182,6 +182,7 @@ class SalaryPlanProvider extends ChangeNotifier {
                   ))
               .toList(),
           createdAt: existing.createdAt,
+          alertPercent: existing.alertPercent,
         );
         await db.updateBudget(updated);
       } else {

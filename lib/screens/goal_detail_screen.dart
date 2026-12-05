@@ -1,16 +1,19 @@
 import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
 import '../models/goal_model.dart';
-import '../providers/goal_provider.dart';
-import '../providers/transaction_provider.dart';
-import '../providers/settings_provider.dart';
-import '../providers/wallet_provider.dart';
 import '../models/wallet_model.dart';
+import '../providers/goal_provider.dart';
+import '../providers/settings_provider.dart';
+import '../providers/transaction_provider.dart';
+import '../providers/wallet_provider.dart';
+import '../widgets/ui_kit.dart';
 import 'add_edit_goal_screen.dart';
 
 class GoalDetailScreen extends StatefulWidget {
@@ -68,207 +71,233 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(ctx).viewInsets.bottom,
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom,
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Handle
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).dividerColor,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Add Savings',
-                style: GoogleFonts.poppins(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Amount (Rs.)',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: controller,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                autofocus: true,
-                style: GoogleFonts.poppins(
-                    fontSize: 16, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
-                decoration: InputDecoration(
-                  hintText: '0',
-                  hintStyle:
-                      GoogleFonts.poppins(color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white, fontSize: 15),
-                  filled: true,
-                  fillColor: Theme.of(context).scaffoldBackgroundColor,
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 14),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide:
-                        BorderSide(color: Theme.of(context).dividerColor),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide:
-                        BorderSide(color: Theme.of(context).dividerColor),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(
-                        color: AppColors.primary, width: 1.5),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Account Type',
-                style: GoogleFonts.poppins(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
-                  color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Consumer<WalletProvider>(
-                builder: (_, walletProvider, __) {
-                  final wallets = walletProvider.wallets;
-                  final effectiveSelected = (selectedWalletName != null &&
-                          wallets.any((w) => w.name == selectedWalletName))
-                      ? selectedWalletName
-                      : null;
-                  return Container(
+          child: Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Handle
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
                     decoration: BoxDecoration(
-                      color: Theme.of(context).scaffoldBackgroundColor,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: Theme.of(context).dividerColor),
+                      color: Theme.of(context).dividerColor,
+                      borderRadius: BorderRadius.circular(2),
                     ),
-                    child: DropdownButtonHideUnderline(
-                      child: DropdownButton<String>(
-                        value: effectiveSelected,
-                        isExpanded: true,
-                        hint: Text(
-                          'Select wallet (optional)',
-                          style: GoogleFonts.poppins(
-                              color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white, fontSize: 14),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 4),
-                        icon: Icon(Icons.keyboard_arrow_down_rounded,
-                            color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white),
-                        dropdownColor: Theme.of(context).colorScheme.surface,
-                        items: [
-                          DropdownMenuItem<String>(
-                            value: null,
-                            child: Text('None',
-                                style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white)),
-                          ),
-                          ...wallets.map((w) => DropdownMenuItem<String>(
-                                value: w.name,
-                                child: Row(children: [
-                                  Container(
-                                    width: 28,
-                                    height: 28,
-                                    decoration: BoxDecoration(
-                                      color: Color(w.colorValue)
-                                          .withValues(alpha: 0.15),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: Icon(
-                                      WalletIconHelper.fromCodePoint(w.iconCodePoint),
-                                      color: Color(w.colorValue),
-                                      size: 15,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Text(w.name,
-                                      style: GoogleFonts.poppins(
-                                          fontSize: 14,
-                                          color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white)),
-                                ]),
-                              ))
-                        ],
-                        onChanged: (val) =>
-                            setSheetState(() => selectedWalletName = val),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: () async {
-                    final amount = double.tryParse(controller.text.trim());
-                    if (amount == null || amount <= 0) return;
-                    Navigator.pop(ctx);
-                    // Cache providers before async gaps
-                    final provider = context.read<GoalProvider>();
-                    final txProvider = context.read<TransactionProvider>();
-                    final walletProv = context.read<WalletProvider>();
-                    await provider.addSavings(
-                      GoalSavingsEntry(
-                        goalId: _goal.id!,
-                        amount: amount,
-                        date: DateTime.now(),
-                      ),
-                      goalName: _goal.name,
-                      walletName: selectedWalletName,
-                    );
-                    // Refresh TransactionProvider and WalletProvider so balances update
-                    if (mounted) {
-                      await txProvider.loadAll();
-                      await walletProv.loadWallets();
-                    }
-                    await _refreshGoal();
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: Text(
-                    'Save',
-                    style: GoogleFonts.poppins(
-                        fontSize: 16, fontWeight: FontWeight.w600),
                   ),
                 ),
-              ),
-              const SizedBox(height: 8),
-            ],
+                const SizedBox(height: 20),
+                Text(
+                  'Add Savings',
+                  style: GoogleFonts.inter(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: Theme.of(context).textTheme.titleLarge?.color ??
+                        Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Amount (Rs.)',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).textTheme.titleLarge?.color ??
+                        Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: controller,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  autofocus: true,
+                  style: GoogleFonts.inter(
+                      fontSize: 16,
+                      color: Theme.of(context).textTheme.titleLarge?.color ??
+                          Colors.white),
+                  decoration: InputDecoration(
+                    hintText: '0',
+                    hintStyle: GoogleFonts.inter(
+                        color: Theme.of(context).textTheme.bodySmall?.color ??
+                            Colors.white,
+                        fontSize: 15),
+                    filled: true,
+                    fillColor: Theme.of(context).scaffoldBackgroundColor,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 14),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide:
+                          BorderSide(color: Theme.of(context).dividerColor),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide:
+                          BorderSide(color: Theme.of(context).dividerColor),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide:
+                          BorderSide(color: AppColors.primary, width: 1.5),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Account Type',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                    color: Theme.of(context).textTheme.titleLarge?.color ??
+                        Colors.white,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Consumer<WalletProvider>(
+                  builder: (_, walletProvider, __) {
+                    final wallets = walletProvider.wallets;
+                    final effectiveSelected = (selectedWalletName != null &&
+                            wallets.any((w) => w.name == selectedWalletName))
+                        ? selectedWalletName
+                        : null;
+                    return Container(
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).scaffoldBackgroundColor,
+                        borderRadius: BorderRadius.circular(10),
+                        border:
+                            Border.all(color: Theme.of(context).dividerColor),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          value: effectiveSelected,
+                          isExpanded: true,
+                          hint: Text(
+                            'Select wallet (optional)',
+                            style: GoogleFonts.inter(
+                                color: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.color ??
+                                    Colors.white,
+                                fontSize: 14),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 4),
+                          icon: Icon(Icons.keyboard_arrow_down_rounded,
+                              color: Theme.of(context)
+                                      .textTheme
+                                      .bodyMedium
+                                      ?.color ??
+                                  Colors.white),
+                          dropdownColor: Theme.of(context).colorScheme.surface,
+                          items: [
+                            DropdownMenuItem<String>(
+                              value: null,
+                              child: Text('None',
+                                  style: GoogleFonts.inter(
+                                      fontSize: 14,
+                                      color: Theme.of(context)
+                                              .textTheme
+                                              .bodyMedium
+                                              ?.color ??
+                                          Colors.white)),
+                            ),
+                            ...wallets.map((w) => DropdownMenuItem<String>(
+                                  value: w.name,
+                                  child: Row(children: [
+                                    Container(
+                                      width: 28,
+                                      height: 28,
+                                      decoration: BoxDecoration(
+                                        color: Color(w.colorValue)
+                                            .withValues(alpha: 0.15),
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Icon(
+                                        WalletIconHelper.fromCodePoint(
+                                            w.iconCodePoint),
+                                        color: Color(w.colorValue),
+                                        size: 15,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Text(w.name,
+                                        style: GoogleFonts.inter(
+                                            fontSize: 14,
+                                            color: Theme.of(context)
+                                                    .textTheme
+                                                    .titleLarge
+                                                    ?.color ??
+                                                Colors.white)),
+                                  ]),
+                                ))
+                          ],
+                          onChanged: (val) =>
+                              setSheetState(() => selectedWalletName = val),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: ElevatedButton(
+                    onPressed: () async {
+                      final amount = double.tryParse(controller.text.trim());
+                      if (amount == null || amount <= 0) return;
+                      Navigator.pop(ctx);
+                      // Cache providers before async gaps
+                      final provider = context.read<GoalProvider>();
+                      final txProvider = context.read<TransactionProvider>();
+                      final walletProv = context.read<WalletProvider>();
+                      await provider.addSavings(
+                        GoalSavingsEntry(
+                          goalId: _goal.id!,
+                          amount: amount,
+                          date: DateTime.now(),
+                        ),
+                        goalName: _goal.name,
+                        walletName: selectedWalletName,
+                      );
+                      // Refresh TransactionProvider and WalletProvider so balances update
+                      if (mounted) {
+                        await txProvider.loadAll();
+                        await walletProv.loadWallets();
+                      }
+                      await _refreshGoal();
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: Text(
+                      'Save',
+                      style: GoogleFonts.inter(
+                          fontSize: 16, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -281,7 +310,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
           child: Column(
@@ -300,18 +329,19 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 leading: const Icon(Icons.delete_outline_rounded,
                     color: AppColors.expense),
                 title: Text('Delete Goal',
-                    style: GoogleFonts.poppins(
-                        color: AppColors.expense,
-                        fontWeight: FontWeight.w500)),
+                    style: GoogleFonts.inter(
+                        color: AppColors.expense, fontWeight: FontWeight.w500)),
                 onTap: () async {
                   Navigator.pop(context);
                   final confirm = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(
                       title: Text('Delete Goal',
-                          style: GoogleFonts.poppins(fontWeight: FontWeight.w700)),
-                      content: Text('Delete "${_goal.name}"? This cannot be undone.',
-                          style: GoogleFonts.poppins()),
+                          style:
+                              GoogleFonts.inter(fontWeight: FontWeight.w700)),
+                      content: Text(
+                          'Delete "${_goal.name}"? This cannot be undone.',
+                          style: GoogleFonts.inter()),
                       actions: [
                         TextButton(
                             onPressed: () => Navigator.pop(ctx, false),
@@ -319,7 +349,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                         TextButton(
                             onPressed: () => Navigator.pop(ctx, true),
                             child: Text('Delete',
-                                style: GoogleFonts.poppins(
+                                style: GoogleFonts.inter(
                                     color: AppColors.expense))),
                       ],
                     ),
@@ -358,22 +388,27 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded,
+              color: Theme.of(context).textTheme.titleLarge?.color ??
+                  Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'Goal Details',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+            color:
+                Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
           ),
         ),
         centerTitle: true,
         actions: [
           IconButton(
             icon: Icon(Icons.more_vert_rounded,
-                color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white),
+                color: Theme.of(context).textTheme.titleLarge?.color ??
+                    Colors.white),
             onPressed: _showOptions,
           ),
         ],
@@ -388,17 +423,23 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: Theme.of(context).brightness == Brightness.dark ? AppColors.darkPrimarySurface : AppColors.primarySurface,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkPrimarySurface
+                    : AppColors.primarySurface,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
                 children: [
                   Text(
                     _goal.name,
-                    style: GoogleFonts.poppins(
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: GoogleFonts.inter(
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
-                      color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+                      color: Theme.of(context).textTheme.titleLarge?.color ??
+                          Colors.white,
                     ),
                   ),
                   const SizedBox(height: 20),
@@ -421,17 +462,25 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                           children: [
                             Text(
                               '${(pct * 100).round()}%',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 28,
                                 fontWeight: FontWeight.w800,
-                                color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+                                color: Theme.of(context)
+                                        .textTheme
+                                        .titleLarge
+                                        ?.color ??
+                                    Colors.white,
                               ),
                             ),
                             Text(
                               'Completed',
-                              style: GoogleFonts.poppins(
+                              style: GoogleFonts.inter(
                                 fontSize: 13,
-                                color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+                                color: Theme.of(context)
+                                        .textTheme
+                                        .bodyMedium
+                                        ?.color ??
+                                    Colors.white,
                               ),
                             ),
                           ],
@@ -446,26 +495,18 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
 
             // Stats
             Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.04),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
+              decoration: AppUi.cardDecoration(context),
               child: Column(
                 children: [
                   _StatRow(
                     icon: Icons.timer_outlined,
-                    iconColor: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+                    iconColor: Theme.of(context).textTheme.bodyMedium?.color ??
+                        Colors.white,
                     label: 'Target Amount',
                     value: CurrencyFormatter.format(_goal.targetAmount,
                         symbol: settings.currencySymbol),
-                    valueColor: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+                    valueColor: Theme.of(context).textTheme.titleLarge?.color ??
+                        Colors.white,
                   ),
                   const Divider(height: 1, indent: 56, endIndent: 16),
                   _StatRow(
@@ -488,10 +529,12 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   const Divider(height: 1, indent: 56, endIndent: 16),
                   _StatRow(
                     icon: Icons.calendar_month_outlined,
-                    iconColor: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+                    iconColor: Theme.of(context).textTheme.bodyMedium?.color ??
+                        Colors.white,
                     label: 'Target Date',
                     value: CurrencyFormatter.shortDate(_goal.targetDate),
-                    valueColor: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+                    valueColor: Theme.of(context).textTheme.titleLarge?.color ??
+                        Colors.white,
                   ),
                 ],
               ),
@@ -505,10 +548,13 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   child: ElevatedButton.icon(
                     onPressed: _showAddSavings,
                     icon: const Icon(Icons.add, size: 18),
-                    label: Text(
-                      '+ Add Savings',
-                      style: GoogleFonts.poppins(
-                          fontSize: 14, fontWeight: FontWeight.w600),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '+ Add Savings',
+                        style: GoogleFonts.inter(
+                            fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
                     ),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
@@ -526,8 +572,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     onPressed: () async {
                       await Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) =>
-                              AddEditGoalScreen(editGoal: _goal),
+                          builder: (_) => AddEditGoalScreen(editGoal: _goal),
                         ),
                       );
                       await _refreshGoal();
@@ -541,7 +586,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                     ),
                     child: Text(
                       'Edit Goal',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 14, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -553,16 +598,16 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
             // Recent savings
             Text(
               'Recent Savings',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
-                color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+                color: Theme.of(context).textTheme.titleLarge?.color ??
+                    Colors.white,
               ),
             ),
             const SizedBox(height: 12),
             if (_loadingSavings)
-              Center(
-                  child: CircularProgressIndicator(color: AppColors.primary))
+              Center(child: CircularProgressIndicator(color: AppColors.primary))
             else if (_savings.isEmpty)
               Container(
                 padding: const EdgeInsets.all(24),
@@ -573,24 +618,16 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                 child: Center(
                   child: Text(
                     'No savings added yet',
-                    style: GoogleFonts.poppins(
-                        color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white, fontSize: 14),
+                    style: GoogleFonts.inter(
+                        color: Theme.of(context).textTheme.bodyMedium?.color ??
+                            Colors.white,
+                        fontSize: 14),
                   ),
                 ),
               )
             else
               Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.04),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
+                decoration: AppUi.cardDecoration(context),
                 child: ListView.separated(
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
@@ -621,17 +658,25 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                               children: [
                                 Text(
                                   'Added to Goal',
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
-                                    color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+                                    color: Theme.of(context)
+                                            .textTheme
+                                            .titleLarge
+                                            ?.color ??
+                                        Colors.white,
                                   ),
                                 ),
                                 Text(
                                   CurrencyFormatter.relativeDate(entry.date),
-                                  style: GoogleFonts.poppins(
+                                  style: GoogleFonts.inter(
                                     fontSize: 12,
-                                    color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+                                    color: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium
+                                            ?.color ??
+                                        Colors.white,
                                   ),
                                 ),
                               ],
@@ -639,7 +684,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                           ),
                           Text(
                             '+${CurrencyFormatter.format(entry.amount, symbol: settings.currencySymbol)}',
-                            style: GoogleFonts.poppins(
+                            style: GoogleFonts.inter(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                               color: AppColors.income,
@@ -658,7 +703,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                   onPressed: () {},
                   child: Text(
                     'View All',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: AppColors.primary,
@@ -750,18 +795,30 @@ class _StatRow extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: GoogleFonts.poppins(
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
                 fontSize: 14,
-                color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+                color: Theme.of(context).textTheme.bodyMedium?.color ??
+                    Colors.white,
               ),
             ),
           ),
-          Text(
-            value,
-            style: GoogleFonts.poppins(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: valueColor,
+          const SizedBox(width: 8),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                value,
+                maxLines: 1,
+                softWrap: false,
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: valueColor,
+                ),
+              ),
             ),
           ),
         ],

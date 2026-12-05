@@ -7,6 +7,7 @@ import '../core/utils/currency_formatter.dart';
 import '../models/wallet_model.dart';
 import '../providers/settings_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../widgets/ui_kit.dart';
 
 class TransferMoneyScreen extends StatefulWidget {
   final WalletModel? fromWallet;
@@ -113,12 +114,16 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
     final wallets = context.read<WalletProvider>().wallets;
     final result = await showModalBottomSheet<WalletModel>(
       context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => _WalletPickerSheet(
-        wallets: wallets,
-        excludeId: isFrom ? _toWallet?.id : _fromWallet?.id,
-        currencySymbol:
-            context.read<SettingsProvider>().currencySymbol,
+      builder: (_) => SingleChildScrollView(
+        child: _WalletPickerSheet(
+          wallets: wallets,
+          excludeId: isFrom ? _toWallet?.id : _fromWallet?.id,
+          currencySymbol:
+              context.read<SettingsProvider>().currencySymbol,
+        ),
       ),
     );
     if (result != null) {
@@ -149,15 +154,16 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_rounded,
+          style: AppUi.roundIconStyle(context),
+          icon: Icon(Icons.chevron_left_rounded,
               color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white, size: 20),
           onPressed: () => Navigator.of(context).pop(),
         ),
         title: Text(
           'Transfer Money',
-          style: GoogleFonts.poppins(
+          style: GoogleFonts.inter(
             fontSize: 18,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
           ),
         ),
@@ -172,7 +178,7 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
             decoration: BoxDecoration(
               color: Theme.of(context).brightness == Brightness.dark
                   ? AppColors.darkPrimarySurface
-                  : const Color(0xFFF0EFFD),
+                  : AppColors.primarySurface,
               borderRadius: BorderRadius.circular(18),
             ),
             child: Row(
@@ -184,7 +190,7 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                     children: [
                       Text(
                         'From',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 12,
                           color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                           fontWeight: FontWeight.w500,
@@ -212,7 +218,8 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                               children: [
                                 Text(
                                   _fromWallet?.name ?? 'Select',
-                                  style: GoogleFonts.poppins(
+                                  maxLines: 1,
+                                  style: GoogleFonts.inter(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -223,7 +230,9 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                                   Text(
                                     CurrencyFormatter.format(fromBal,
                                         symbol: sym),
-                                    style: GoogleFonts.poppins(
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
                                       fontSize: 11,
                                       color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                                     ),
@@ -265,7 +274,7 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                     children: [
                       Text(
                         'To',
-                        style: GoogleFonts.poppins(
+                        style: GoogleFonts.inter(
                           fontSize: 12,
                           color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                           fontWeight: FontWeight.w500,
@@ -281,7 +290,8 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                               children: [
                                 Text(
                                   _toWallet?.name ?? 'Select',
-                                  style: GoogleFonts.poppins(
+                                  maxLines: 1,
+                                  style: GoogleFonts.inter(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                     color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -293,7 +303,10 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                                   Text(
                                     CurrencyFormatter.format(toBal,
                                         symbol: sym),
-                                    style: GoogleFonts.poppins(
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.end,
+                                    style: GoogleFonts.inter(
                                       fontSize: 11,
                                       color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                                     ),
@@ -351,7 +364,9 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                   Expanded(
                     child: Text(
                       _fromWallet?.name ?? 'Select wallet',
-                      style: GoogleFonts.poppins(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
                         fontSize: 15,
                         color: _fromWallet != null
                             ? Theme.of(context).textTheme.titleLarge?.color ?? Colors.white
@@ -360,11 +375,19 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                     ),
                   ),
                   if (_fromWallet != null)
-                    Text(
-                      CurrencyFormatter.format(fromBal, symbol: sym),
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          CurrencyFormatter.format(fromBal, symbol: sym),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   const SizedBox(width: 8),
@@ -403,7 +426,9 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                   Expanded(
                     child: Text(
                       _toWallet?.name ?? 'Select wallet',
-                      style: GoogleFonts.poppins(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
                         fontSize: 15,
                         color: _toWallet != null
                             ? Theme.of(context).textTheme.titleLarge?.color ?? Colors.white
@@ -412,11 +437,19 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                     ),
                   ),
                   if (_toWallet != null)
-                    Text(
-                      CurrencyFormatter.format(toBal, symbol: sym),
-                      style: GoogleFonts.poppins(
-                        fontSize: 13,
-                        color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          CurrencyFormatter.format(toBal, symbol: sym),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   const SizedBox(width: 8),
@@ -438,7 +471,7 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                   padding: const EdgeInsets.only(left: 16, right: 10),
                   child: Text(
                     'Rs.',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -460,13 +493,13 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                           RegExp(r'^\d+\.?\d{0,2}')),
                     ],
                     onChanged: (_) => setState(() {}),
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 15,
                       color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
                     ),
                     decoration: InputDecoration(
                       hintText: 'e.g., 0.00',
-                      hintStyle: GoogleFonts.poppins(
+                      hintStyle: GoogleFonts.inter(
                         fontSize: 15,
                         color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white,
                       ),
@@ -497,7 +530,7 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                   Expanded(
                     child: Text(
                       CurrencyFormatter.shortDate(_selectedDate),
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 15,
                         color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
                       ),
@@ -522,13 +555,13 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                   maxLength: 60,
                   maxLines: 3,
                   onChanged: (_) => setState(() {}),
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
                   ),
                   decoration: InputDecoration(
                     hintText: 'Add a note for this transfer...',
-                    hintStyle: GoogleFonts.poppins(
+                    hintStyle: GoogleFonts.inter(
                       fontSize: 14,
                       color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white,
                     ),
@@ -548,7 +581,7 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                   bottom: 8,
                   child: Text(
                     '${_noteController.text.length}/60',
-                    style: GoogleFonts.poppins(
+                    style: GoogleFonts.inter(
                       fontSize: 11,
                       color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white,
                     ),
@@ -565,11 +598,15 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
               Icon(Icons.info_outline_rounded,
                   size: 15, color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white),
               const SizedBox(width: 6),
-              Text(
-                'Transfers do not affect total balance.',
-                style: GoogleFonts.poppins(
-                  fontSize: 12,
-                  color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+              Expanded(
+                child: Text(
+                  'Transfers do not affect total balance.',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
+                  ),
                 ),
               ),
             ],
@@ -580,7 +617,7 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
           if (_fromWallet != null && _toWallet != null) ...[
             Text(
               'After Transfer',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -590,17 +627,7 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
             Container(
               padding: const EdgeInsets.symmetric(
                   horizontal: 16, vertical: 14),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.04),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
+              decoration: AppUi.cardDecoration(context),
               child: Column(
                 children: [
                   _AfterTransferRow(
@@ -648,10 +675,13 @@ class _TransferMoneyScreenState extends State<TransferMoneyScreen> {
                         color: Colors.white, strokeWidth: 2),
                   )
                 : const Icon(Icons.send_rounded, size: 18),
-            label: Text(
-              'Confirm Transfer',
-              style: GoogleFonts.poppins(
-                  fontSize: 16, fontWeight: FontWeight.w700),
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                'Confirm Transfer',
+                style: GoogleFonts.inter(
+                    fontSize: 16, fontWeight: FontWeight.w700),
+              ),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.primary,
@@ -690,7 +720,7 @@ class _SectionLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       label,
-      style: GoogleFonts.poppins(
+      style: GoogleFonts.inter(
         fontSize: 14,
         fontWeight: FontWeight.w700,
         color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -711,17 +741,7 @@ class _InputCard extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.04),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+        decoration: AppUi.cardDecoration(context),
         child: child,
       ),
     );
@@ -765,7 +785,9 @@ class _AfterTransferRow extends StatelessWidget {
             children: [
               Text(
                 wallet.name,
-                style: GoogleFonts.poppins(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                   color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -773,7 +795,9 @@ class _AfterTransferRow extends StatelessWidget {
               ),
               Text(
                 CurrencyFormatter.format(originalBalance, symbol: sym),
-                style: GoogleFonts.poppins(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
                   fontSize: 11,
                   color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                 ),
@@ -784,14 +808,22 @@ class _AfterTransferRow extends StatelessWidget {
         Icon(Icons.arrow_forward_rounded,
             color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white, size: 16),
         const SizedBox(width: 8),
-        Text(
-          isDecrease
-              ? '${CurrencyFormatter.format(originalBalance, symbol: sym)} - Amount'
-              : '${CurrencyFormatter.format(originalBalance, symbol: sym)} + Amount',
-          style: GoogleFonts.poppins(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-            color: isDecrease ? AppColors.expense : AppColors.income,
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              isDecrease
+                  ? '${CurrencyFormatter.format(originalBalance, symbol: sym)} - Amount'
+                  : '${CurrencyFormatter.format(originalBalance, symbol: sym)} + Amount',
+              maxLines: 1,
+              softWrap: false,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: isDecrease ? AppColors.expense : AppColors.income,
+              ),
+            ),
           ),
         ),
       ],
@@ -838,7 +870,7 @@ class _WalletPickerSheet extends StatelessWidget {
             const SizedBox(height: 16),
             Text(
               'Select Wallet',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -850,7 +882,7 @@ class _WalletPickerSheet extends StatelessWidget {
                 padding: const EdgeInsets.all(24),
                 child: Text(
                   'No wallets available',
-                  style: GoogleFonts.poppins(
+                  style: GoogleFonts.inter(
                     fontSize: 14,
                     color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                   ),
@@ -871,7 +903,9 @@ class _WalletPickerSheet extends StatelessWidget {
                     ),
                     title: Text(
                       wallet.name,
-                      style: GoogleFonts.poppins(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
@@ -880,7 +914,9 @@ class _WalletPickerSheet extends StatelessWidget {
                     subtitle: Text(
                       CurrencyFormatter.format(wallet.balance,
                           symbol: currencySymbol),
-                      style: GoogleFonts.poppins(
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
                         fontSize: 12,
                         color: Theme.of(context).textTheme.bodyMedium?.color ?? Colors.white,
                       ),

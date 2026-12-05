@@ -8,6 +8,7 @@ import '../models/lend_borrow_model.dart';
 import '../providers/lend_borrow_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../widgets/ui_kit.dart';
 
 class FinancialOverviewScreen extends StatefulWidget {
   const FinancialOverviewScreen({super.key});
@@ -87,14 +88,15 @@ class _FinancialOverviewScreenState extends State<FinancialOverviewScreen>
             elevation: 0,
             scrolledUnderElevation: 0,
             leading: IconButton(
-              icon: Icon(Icons.arrow_back, color: textPrimary),
+              style: AppUi.roundIconStyle(context),
+              icon: Icon(Icons.chevron_left_rounded, color: textPrimary),
               onPressed: () => Navigator.pop(context),
             ),
             title: Text(
               'Financial Overview',
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 fontSize: 18,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: textPrimary,
               ),
             ),
@@ -142,7 +144,7 @@ class _FinancialOverviewScreenState extends State<FinancialOverviewScreen>
                         label: 'TOTAL ASSETS',
                         amount: totalAssets,
                         symbol: sym,
-                        color: AppColors.income,
+                        color: AppColors.primary,
                         isDark: isDark,
                       ),
                     ),
@@ -174,7 +176,7 @@ class _FinancialOverviewScreenState extends State<FinancialOverviewScreen>
                     const SizedBox(width: 8),
                     Text(
                       'BALANCE SHEET',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.4,
@@ -190,7 +192,7 @@ class _FinancialOverviewScreenState extends State<FinancialOverviewScreen>
                   label: 'TOTAL ASSETS',
                   total: totalAssets,
                   symbol: sym,
-                  iconColor: AppColors.income,
+                  iconColor: AppColors.primary,
                   icon: Icons.account_balance_wallet_rounded,
                   isDark: isDark,
                   textPrimary: textPrimary,
@@ -279,7 +281,7 @@ class _FinancialOverviewScreenState extends State<FinancialOverviewScreen>
               const SizedBox(height: 20),
               Text(
                 'Select Period',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                     fontSize: 16, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 12),
@@ -287,7 +289,7 @@ class _FinancialOverviewScreenState extends State<FinancialOverviewScreen>
                 final isSelected = entry.key == _selectedPeriod;
                 return ListTile(
                   title: Text(entry.value,
-                      style: GoogleFonts.poppins(fontWeight: FontWeight.w500)),
+                      style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
                   trailing: isSelected
                       ? Icon(Icons.check_rounded, color: AppColors.primary)
                       : null,
@@ -334,61 +336,123 @@ class _NetWorthCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardBg = isDark
-        ? AppColors.darkSurface
-        : Theme.of(context).colorScheme.surface;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: isDark ? 0.06 : 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      decoration: AppUi.cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'NET WORTH',
-                style: GoogleFonts.poppins(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.4,
-                  color: textSecondary,
+              Expanded(
+                child: Text(
+                  'NET WORTH',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.4,
+                    color: textSecondary,
+                  ),
                 ),
               ),
-              GestureDetector(
-                onTap: onPeriodTap,
+              const SizedBox(width: 8),
+              Flexible(
+                child: GestureDetector(
+                  onTap: onPeriodTap,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? AppColors.darkSurface2
+                          : AppColors.background,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.schedule_rounded,
+                            size: 14, color: textSecondary),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            periods[selectedPeriod],
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              CurrencyFormatter.format(netWorth, symbol: currencySymbol),
+              maxLines: 1,
+              softWrap: false,
+              style: GoogleFonts.inter(
+                fontSize: 34,
+                fontWeight: FontWeight.w800,
+                color: AppColors.primary,
+                letterSpacing: -1,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Your financial position  ',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style:
+                      GoogleFonts.inter(fontSize: 13, color: textSecondary),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   decoration: BoxDecoration(
-                    color: isDark
-                        ? AppColors.darkSurface2
-                        : AppColors.background,
+                    color: statusColor.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.schedule_rounded,
-                          size: 14, color: textSecondary),
-                      const SizedBox(width: 5),
-                      Text(
-                        periods[selectedPeriod],
-                        style: GoogleFonts.poppins(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: textSecondary,
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                            color: statusColor, shape: BoxShape.circle),
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          financialStatus,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: statusColor,
+                          ),
                         ),
                       ),
                     ],
@@ -397,58 +461,12 @@ class _NetWorthCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            CurrencyFormatter.format(netWorth, symbol: currencySymbol),
-            style: GoogleFonts.poppins(
-              fontSize: 34,
-              fontWeight: FontWeight.w800,
-              color: AppColors.income,
-              letterSpacing: -1,
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Text(
-                'Your financial position  ',
-                style:
-                    GoogleFonts.poppins(fontSize: 13, color: textSecondary),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(
-                          color: statusColor, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      financialStatus,
-                      style: GoogleFonts.poppins(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: statusColor,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
           const SizedBox(height: 10),
           Text(
             "Track this month's progress as you add data.",
-            style: GoogleFonts.poppins(fontSize: 12, color: textSecondary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(fontSize: 12, color: textSecondary),
           ),
         ],
       ),
@@ -475,32 +493,21 @@ class _SummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardBg = isDark
-        ? AppColors.darkSurface
-        : Theme.of(context).colorScheme.surface;
     final textPrimary =
         Theme.of(context).textTheme.titleLarge?.color ?? Colors.white;
     final textSecondary =
         Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey;
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AppUi.cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
-            style: GoogleFonts.poppins(
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
               fontSize: 10,
               fontWeight: FontWeight.w700,
               letterSpacing: 1.2,
@@ -508,12 +515,18 @@ class _SummaryCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            CurrencyFormatter.format(amount, symbol: symbol),
-            style: GoogleFonts.poppins(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: textPrimary,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              CurrencyFormatter.format(amount, symbol: symbol),
+              maxLines: 1,
+              softWrap: false,
+              style: GoogleFonts.inter(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: textPrimary,
+              ),
             ),
           ),
           const SizedBox(height: 8),
@@ -527,7 +540,7 @@ class _SummaryCard extends StatelessWidget {
               const SizedBox(width: 3),
               Text(
                 '+0.0%',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: color,
@@ -582,23 +595,10 @@ class _BalanceSheetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardBg = isDark
-        ? AppColors.darkSurface
-        : Theme.of(context).colorScheme.surface;
 
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: AppUi.cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -614,28 +614,38 @@ class _BalanceSheetCard extends StatelessWidget {
                 child: Icon(icon, color: iconColor, size: 20),
               ),
               const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: GoogleFonts.poppins(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                      color: textSecondary,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.2,
+                        color: textSecondary,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    CurrencyFormatter.format(total, symbol: symbol),
-                    style: GoogleFonts.poppins(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
-                      color: textPrimary,
+                    const SizedBox(height: 2),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        CurrencyFormatter.format(total, symbol: symbol),
+                        maxLines: 1,
+                        softWrap: false,
+                        style: GoogleFonts.inter(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w700,
+                          color: textPrimary,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -650,7 +660,7 @@ class _BalanceSheetCard extends StatelessWidget {
               const SizedBox(width: 4),
               Text(
                 '+0.0% this period',
-                style: GoogleFonts.poppins(
+                style: GoogleFonts.inter(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
                   color: iconColor,
@@ -680,19 +690,30 @@ class _BalanceSheetCard extends StatelessWidget {
                     Expanded(
                       child: Text(
                         item.label,
-                        style: GoogleFonts.poppins(
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
                           color: textPrimary,
                         ),
                       ),
                     ),
-                    Text(
-                      CurrencyFormatter.format(item.amount, symbol: symbol),
-                      style: GoogleFonts.poppins(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.income,
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerRight,
+                        child: Text(
+                          CurrencyFormatter.format(item.amount, symbol: symbol),
+                          maxLines: 1,
+                          softWrap: false,
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: iconColor,
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -705,7 +726,7 @@ class _BalanceSheetCard extends StatelessWidget {
               child: Text(
                 'No entries',
                 style:
-                    GoogleFonts.poppins(fontSize: 13, color: textSecondary),
+                    GoogleFonts.inter(fontSize: 13, color: textSecondary),
               ),
             ),
           ],
@@ -742,9 +763,6 @@ class _DonutChartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cardBg = isDark
-        ? AppColors.darkSurface
-        : Theme.of(context).colorScheme.surface;
 
     final centerLabel =
         assetsAmount == 0 && liabilitiesAmount == 0
@@ -753,17 +771,7 @@ class _DonutChartCard extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.12 : 0.04),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      decoration: AppUi.cardDecoration(context),
       child: Column(
         children: [
           SizedBox(
@@ -773,7 +781,7 @@ class _DonutChartCard extends StatelessWidget {
               painter: _DonutPainter(
                 assetsPercent: assetsPercent,
                 liabPercent: liabPercent,
-                assetsColor: AppColors.income,
+                assetsColor: AppColors.primary,
                 liabColor: AppColors.expense,
                 bgColor: isDark
                     ? AppColors.darkSurface2
@@ -786,16 +794,16 @@ class _DonutChartCard extends StatelessWidget {
                   children: [
                     Text(
                       centerLabel,
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
-                        color: AppColors.income,
+                        color: AppColors.primary,
                         letterSpacing: -1,
                       ),
                     ),
                     Text(
                       'Assets',
-                      style: GoogleFonts.poppins(
+                      style: GoogleFonts.inter(
                           fontSize: 13, color: textSecondary),
                     ),
                   ],
@@ -805,7 +813,7 @@ class _DonutChartCard extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _LegendRow(
-            color: AppColors.income,
+            color: AppColors.primary,
             label: 'Assets',
             amount: assetsAmount,
             percent: assetsPercent * 100,
@@ -861,18 +869,30 @@ class _LegendRow extends StatelessWidget {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 8),
-        Text(
-          label,
-          style: GoogleFonts.poppins(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: textSecondary),
+        Expanded(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: textSecondary),
+          ),
         ),
-        const Spacer(),
-        Text(
-          CurrencyFormatter.format(amount, symbol: symbol),
-          style: GoogleFonts.poppins(
-              fontSize: 13, fontWeight: FontWeight.w700, color: textPrimary),
+        const SizedBox(width: 8),
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerRight,
+            child: Text(
+              CurrencyFormatter.format(amount, symbol: symbol),
+              maxLines: 1,
+              softWrap: false,
+              style: GoogleFonts.inter(
+                  fontSize: 13, fontWeight: FontWeight.w700, color: textPrimary),
+            ),
+          ),
         ),
         const SizedBox(width: 8),
         SizedBox(
@@ -880,7 +900,7 @@ class _LegendRow extends StatelessWidget {
           child: Text(
             '${percent.toStringAsFixed(1)}%',
             textAlign: TextAlign.end,
-            style: GoogleFonts.poppins(
+            style: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: textSecondary),
@@ -908,7 +928,7 @@ class _MiniBar extends StatelessWidget {
           children: [
             Expanded(
               flex: (assetsPercent * 100).round().clamp(1, 99),
-              child: Container(color: AppColors.income),
+              child: Container(color: AppColors.primary),
             ),
             Expanded(
               flex: (liabPercent * 100).round().clamp(1, 99),

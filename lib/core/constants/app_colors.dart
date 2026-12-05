@@ -43,63 +43,41 @@ class AppColors {
   static const Color spending = Color(0xFFFDAA3D);
   static const Color spendingLight = Color(0xFFFFF4E3);
 
+  // ── Calm neutral palette ──────────────────────────────────────────────────
+  // Backgrounds and cards are plain greys (not tinted by the theme colour),
+  // so the accent only shows where it means something: the selected tab,
+  // buttons and highlights.
+
   // Light Neutrals
-  static const Color background = Color(0xFFF5F6FA);
+  static const Color background = Color(0xFFF4F4F5);
   static const Color surface = Color(0xFFFFFFFF);
-  static Color get cardShadow => _seedColor.withValues(alpha: 0.1);
+  static const Color lightSurface2 = Color(0xFFF0F0F1);
+  static const Color lightDivider = Color(0xFFE8E8EA);
+  static Color get cardShadow => Colors.black.withValues(alpha: 0.04);
 
   // Light Text
-  static const Color textPrimary = Color(0xFF1A1A2E);
-  static const Color textSecondary = Color(0xFF6B7280);
-  static const Color textHint = Color(0xFFB0B7C3);
+  static const Color textPrimary = Color(0xFF151517);
+  static const Color textSecondary = Color(0xFF6B6B70);
+  static const Color textHint = Color(0xFFA8A8AE);
   static const Color textOnPrimary = Color(0xFFFFFFFF);
 
   // ── Dark Mode Neutrals ───────────────────────────────────────────────────
-  static Color get darkBackground {
-    final hsl = HSLColor.fromColor(_seedColor);
-    return hsl
-        .withLightness(0.08)
-        .withSaturation((hsl.saturation * 0.45).clamp(0.0, 1.0))
-        .toColor();
-  }
-
-  static Color get darkSurface {
-    final hsl = HSLColor.fromColor(_seedColor);
-    return hsl
-        .withLightness(0.145)
-        .withSaturation((hsl.saturation * 0.35).clamp(0.0, 1.0))
-        .toColor();
-  }
-
-  static Color get darkSurface2 {
-    final hsl = HSLColor.fromColor(_seedColor);
-    return hsl
-        .withLightness(0.18)
-        .withSaturation((hsl.saturation * 0.3).clamp(0.0, 1.0))
-        .toColor();
-  }
-
-  static Color get darkDivider {
-    final hsl = HSLColor.fromColor(_seedColor);
-    return hsl
-        .withLightness(0.20)
-        .withSaturation((hsl.saturation * 0.28).clamp(0.0, 1.0))
-        .toColor();
-  }
+  static Color get darkBackground => const Color(0xFF121212);
+  static Color get darkSurface => const Color(0xFF1C1C1C);
+  static Color get darkSurface2 => const Color(0xFF262626);
+  static Color get darkDivider => const Color(0xFF2C2C2C);
 
   // Dark Text
-  static const Color darkTextPrimary = Color(0xFFF0F0FF);
-  static const Color darkTextSecondary = Color(0xFF9BA3B8);
-  static const Color darkTextHint = Color(0xFF7A7A9A);
+  static const Color darkTextPrimary = Color(0xFFF5F5F5);
+  static const Color darkTextSecondary = Color(0xFFA3A3A3);
+  static const Color darkTextHint = Color(0xFF6E6E6E);
 
-  // Dark primary surface (tinted)
-  static Color get darkPrimarySurface {
-    final hsl = HSLColor.fromColor(_seedColor);
-    return hsl
-        .withLightness(0.16)
-        .withSaturation((hsl.saturation * 0.5).clamp(0.0, 1.0))
-        .toColor();
-  }
+  // Dark primary surface: a faint wash of the accent over the card colour.
+  static Color get darkPrimarySurface =>
+      Color.alphaBlend(_seedColor.withValues(alpha: 0.16), darkSurface);
+
+  /// Radius used for cards across the app.
+  static const double cardRadius = 22;
 
   // Category Colors
   static const Color catFood = Color(0xFFE17055);
@@ -114,11 +92,12 @@ class AppColors {
   static const Color catSavings = Color(0xFF55EFC4);
   static const Color catOther = Color(0xFF636E72);
 
-  // Gradient (derived from seed)
-  static LinearGradient get primaryGradient => LinearGradient(
+  // Hero card fill. Flat and neutral (no bright gradient): a near-black card
+  // with white text, which reads well in both light and dark mode.
+  static LinearGradient get primaryGradient => const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [primaryLight, primary],
+        colors: [Color(0xFF242424), Color(0xFF1B1B1B)],
       );
 
   static LinearGradient get splashGradient => LinearGradient(
@@ -127,9 +106,5 @@ class AppColors {
         colors: [primaryLight, primaryDark],
       );
 
-  static LinearGradient get darkPrimaryGradient => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [primaryLight, primary],
-      );
+  static LinearGradient get darkPrimaryGradient => primaryGradient;
 }
