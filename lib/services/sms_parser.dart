@@ -4,6 +4,19 @@ import '../models/transaction_model.dart';
 /// The 5-stage result of examining one SMS.
 enum SmsSkipReason { notBankSender, otpOrPromo, notTransaction, notRecognised }
 
+/// Why a captured message might not be a real payment, so the person
+/// decides instead of the app.
+enum SmsDoubt {
+  /// Reads like an offer or advert ("20% savings ... T&C Apply").
+  promotion,
+
+  /// Reads like a card statement or a payment-due reminder.
+  reminder,
+
+  /// No known bank layout and no words saying money moved.
+  unclear,
+}
+
 /// Outcome of running a captured SMS through the on-device pipeline.
 class SmsParseResult {
   /// True when the message yielded a usable draft.
@@ -374,10 +387,77 @@ class SmsParser {
     caseSensitive: false,
   );
 
-  static final RegExp _promoPattern = RegExp(
-    r'promo|reward|offer|discount|\% off|survey|lucky draw',
+  /// Wording only adverts use. One of these is enough to call it a promotion.
+  static final RegExp _promoStrong = RegExp(
+    r'\bT\s*&\s*C\b|stop\s*ad\b|max\.?\s*disc|'
+    r'\d+\s*%\s*(?:off|savings?|cash\s*back|discount|credit|debit)\b|'
+    r'\bsavings?\s+on\b|\bvalid\s+(?:till|until|from)\b|\bshop\s+now\b|'
+    r'\blucky\s+draw|\bpromo(?:tion|code)?\b|\bpayment\s+plans?\b|'
+    r'\bsurvey\b|\bterms\s+(?:and|&)\s+conditions\s+apply',
     caseSensitive: false,
   );
+
+  /// Wording adverts often use, but real alerts sometimes do too (a footer
+  /// link, "reward points"). It takes two of these to call it a promotion.
+  static final RegExp _promoWeak = RegExp(
+    r'\boffers?\b|\bdiscounts?\b|\bcash\s*back\b|\brewards?\b|'
+    r'\benjoy\b|\bsale\b|https?://|\bwww\.|bit\.ly|\bget\s+your\b|'
+    r'\bregister\b|\bapply\s+now\b|\bfree\b',
+    caseSensitive: false,
+  );
+
+  /// Card statements and payment-due reminders: no money moved.
+  static final RegExp _reminderPattern = RegExp(
+    r'minimum\s+(?:payment|due|amount)|statement\s+balance|billing\s+summary|'
+    r'total\s+outstanding|\bdue\s+(?:date|by|on)\b|courtesy\s+notification|'
+    r'if\s+already\s+(?:paid|settled)|e-?statement',
+    caseSensitive: false,
+  );
+
+  /// Words that say money actually moved. A promotion or reminder that also
+  /// says this is kept for the person to decide.
+  static final RegExp _movedPattern = RegExp(
+    r'\b(?:debited|credited|withdrawn|withdrawal|deducted|transferred|'
+    r'refunded|reversed|reversal|spent|received)\b|'
+    r'\bpaid\b|was\s+performed|was\s+used\s+for|'
+    r'\bpurchase\s*(?:,|:|of\b|at\b|for\b)|pos\s*/\s*atm\s+transaction|'
+    r'\btransfer\s+(?:debit|credit)\b|\bpayment\s+(?:of\s+(?:LKR|Rs)|made|received)\b',
+    caseSensitive: false,
+  );
+
+  /// Reminder sign-offs like "Please ignore if already paid" don't mean
+  /// a payment happened.
+  static final RegExp _alreadyPaidNote = RegExp(
+    r'(?:please\s+)?(?:ignore|disregard)[^.]*?if\s+already\s+(?:paid|settled)',
+    caseSensitive: false,
+  );
+
+  static bool _looksPromotional(String body) {
+    final strong = _promoStrong.allMatches(body).length;
+    final weak = _promoWeak.allMatches(body).length;
+    return strong > 0 || weak >= 2;
+  }
+
+  static bool _saysMoneyMoved(String body) =>
+      _movedPattern.hasMatch(body.replaceAll(_alreadyPaidNote, ''));
+
+  /// True for adverts and statement reminders that never say money moved.
+  /// These are never turned into drafts.
+  static bool isNotTransaction(String body) =>
+      !_saysMoneyMoved(body) &&
+      (_reminderPattern.hasMatch(body) || _looksPromotional(body));
+
+  /// Why [body] from [sender] might not be a real payment, or null when it
+  /// reads like an ordinary transaction alert. Works on drafts captured
+  /// before this check existed too.
+  static SmsDoubt? doubtFor({required String sender, required String body}) {
+    if (_reminderPattern.hasMatch(body)) return SmsDoubt.reminder;
+    if (_looksPromotional(body)) return SmsDoubt.promotion;
+    if (_saysMoneyMoved(body)) return null;
+    final config = _findBank(sender);
+    final known = config?.formats.any((f) => f.header.hasMatch(body)) ?? false;
+    return known ? null : SmsDoubt.unclear;
+  }
 
   /// A one-time code: 4–8 digits standing alone, not an amount, date,
   /// time or masked account number.
@@ -478,8 +558,18 @@ class SmsParser {
         RegExp(r'do\s+not\s+share[^\n]*?otp\*?', caseSensitive: false), '');
     // An OTP message carries a code; a real alert that only warns "never
     // share your OTP" (HNB adds this in Sinhala and Tamil) has none.
-    if (_promoPattern.hasMatch(screened) ||
-        (_otpPattern.hasMatch(screened) && _otpCode.hasMatch(screened))) {
+    if (_otpPattern.hasMatch(screened) && _otpCode.hasMatch(screened)) {
+      return SmsParseResult.skipped(SmsSkipReason.otpOrPromo);
+    }
+
+    // Adverts and statement reminders quote amounts ("bills over
+    // Rs.5,000", "Minimum Due Rs. 12,000") but move no money. Only when
+    // they also say money moved are they kept, flagged for the person.
+    final moved = _saysMoneyMoved(body);
+    if (!moved && _reminderPattern.hasMatch(body)) {
+      return SmsParseResult.skipped(SmsSkipReason.notTransaction);
+    }
+    if (!moved && _looksPromotional(body)) {
       return SmsParseResult.skipped(SmsSkipReason.otpOrPromo);
     }
 
@@ -523,7 +613,10 @@ class SmsParser {
     final legacyKeys = parsed.txnNo?.isNotEmpty == true
         ? const <String>[]
         : <String>{
-            for (final at in [receivedAt, if (altReceivedAt != null) altReceivedAt])
+            for (final at in [
+              receivedAt,
+              if (altReceivedAt != null) altReceivedAt
+            ])
               _legacyDedupKey(
                   bank: config.bank,
                   sender: sender,
@@ -789,8 +882,7 @@ class SmsParser {
         RegExp(r'interest\s+was\s+credited', caseSensitive: false)
             .hasMatch(body);
     final isIncome = isInterest ||
-        RegExp(r'\bcredit\b|\bcredited\b', caseSensitive: false)
-            .hasMatch(body);
+        RegExp(r'\bcredit\b|\bcredited\b', caseSensitive: false).hasMatch(body);
 
     String? title;
     if (isInterest) {

@@ -485,4 +485,105 @@ Hotline:94112462462''';
       expect(r.matched, isFalse);
     });
   });
+
+  group('Promotions and reminders', () {
+    final at = DateTime(2026, 11, 20, 10, 0);
+    SmsParseResult parse(String sender, String body) =>
+        SmsParser.parse(sender: sender, body: body, receivedAt: at);
+
+    const promos = [
+      'Credit Cards: 20% savings on bills over Rs.5,000/- @ SAMPLE MART on '
+          '22nd November. Max Disc Rs.3,000/-*T&C Apply*StopAd? SMS NO '
+          'ComBankCard to 0770000000',
+      'Swipe your JCB card & enjoy 10% cashback! Make 3+ POS purchases using '
+          'your ComBank Card by 31-Dec and get 10% cashback up to Rs. 2,000.',
+      'Get 25% Cashback (up to Rs. 2,500/-) on your first bill when you '
+          'register for Automatic Bill Settlement. Valid till 31-Aug.',
+      'Enjoy 0% Payment Plans for 12 months on Hampers with ComBank Credit '
+          'Cards. Min bill value Rs.25,000/-.',
+    ];
+
+    for (final body in promos) {
+      test('skips "${body.substring(0, 30)}..."', () {
+        final r = parse('COMBANK', body);
+        expect(r.matched, isFalse);
+        expect(r.skipReason, SmsSkipReason.otpOrPromo);
+      });
+    }
+
+    const reminders = [
+      'Billing Summary of Credit Card Ending 1234 : Billing Date - '
+          '15.11.2026 , Total Outstanding Amount - Rs. 120000.00 , Minimum '
+          'Due - Rs. 6000.00 , Due Date - 05.12.2026',
+      'Dear Cardholder, The minimum payment of your Sample Bank credit card '
+          'ending with 1234 is Rs.6,000.00. The due date is on 05-Dec. '
+          'Kindly disregard if already settled.',
+      'Dear Cardholder, Courtesy notification on ComBank Credit Card ending '
+          '1234. Last Statement Balance Rs. 120,000.00. Minimum Rs. 6,000.00 '
+          'due by 05/12/2026. Please ignore if already paid.',
+    ];
+
+    for (final body in reminders) {
+      test('skips the reminder "${body.substring(0, 30)}..."', () {
+        final r = parse('COMBANK', body);
+        expect(r.matched, isFalse);
+        expect(r.skipReason, SmsSkipReason.notTransaction);
+      });
+    }
+
+    test('a real alert with a promotional footer is kept, flagged', () {
+      const body = 'LKR 2,500.00 debited to Ac No:12345XXXXX68 on 20/11/26 '
+          'Enjoy 15% savings at SAMPLE MART with your card. T&C apply';
+      final r = parse('HNB', body);
+      expect(r.matched, isTrue);
+      expect(r.amount, 2500.0);
+      expect(SmsParser.doubtFor(sender: 'HNB', body: body),
+          SmsDoubt.promotion);
+    });
+
+    test('reward points in a real alert are not a promotion', () {
+      const body = 'LKR 1,200.00 debited to Ac No:12345XXXXX68 on 20/11/26 '
+          'You earned 12 reward points.';
+      expect(parse('HNB', body).matched, isTrue);
+      expect(SmsParser.doubtFor(sender: 'HNB', body: body), isNull);
+    });
+
+    test('ordinary alerts have no doubt', () {
+      for (final body in [
+        hnbAlert,
+        hnbReceipt,
+        'Transfer Debit Rs 150.00 From A/C No XXXXXXXXXX123. Balance '
+            'available Rs 10000.00 - Thank you for banking with BOC',
+        'HNB SMS ALERT:INTERNET, Account:1540***8254,Location:Ride App, LK,'
+            'Amount(Approx.):450.00 LKR,Av.Bal:9000.00 LKR',
+      ]) {
+        expect(SmsParser.doubtFor(sender: 'HNB', body: body), isNull,
+            reason: body);
+      }
+    });
+
+    test('older drafts that are promotions are flagged for review', () {
+      expect(SmsParser.doubtFor(sender: 'COMBANK', body: promos.first),
+          SmsDoubt.promotion);
+      expect(SmsParser.doubtFor(sender: 'COMBANK', body: reminders.first),
+          SmsDoubt.reminder);
+    });
+  });
+
+  test('promotions and reminders without a payment are not transactions', () {
+    expect(
+        SmsParser.isNotTransaction(
+            'Credit Cards: 20% savings on bills over Rs.5,000/- @ SAMPLE MART. '
+            'Max Disc Rs.3,000/-*T&C Apply*'),
+        isTrue);
+    expect(
+        SmsParser.isNotTransaction(
+            'Dear Cardholder, The minimum payment of your credit card ending '
+            'with 1234 is Rs.6,000.00. Kindly disregard if already settled.'),
+        isTrue);
+    expect(
+        SmsParser.isNotTransaction('LKR 2,500.00 debited to Ac No:12345XXXXX68 '
+            'on 20/11/26 Enjoy 15% savings at SAMPLE MART. T&C apply'),
+        isFalse);
+  });
 }

@@ -808,7 +808,11 @@ class _SmsDraftsBannerCardState extends State<_SmsDraftsBannerCard> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark ? AppColors.darkSurface : Colors.white;
     final borderColor = isDark ? AppColors.darkDivider : Colors.grey.shade200;
-    final previewDrafts = pending.take(3).toList();
+    // Real payments first; possible promotions wait in the inbox.
+    final previewDrafts = [
+      ...pending.where((d) => SmsDraftProvider.doubtOf(d) == null),
+      ...pending.where((d) => SmsDraftProvider.doubtOf(d) != null),
+    ].take(3).toList();
 
     return Column(
       children: [

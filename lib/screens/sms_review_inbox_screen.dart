@@ -15,6 +15,7 @@ import '../providers/settings_provider.dart';
 import '../providers/sms_draft_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../services/sms_parser.dart';
 import '../widgets/form_rows.dart';
 import '../widgets/sms_message_card.dart';
 import '../widgets/ui_kit.dart';
@@ -49,6 +50,19 @@ String _source(SmsDraftModel d) {
 }
 
 String _plural(int n, String one, String many) => n == 1 ? one : many;
+
+/// Short reason on a message the app isn't sure is a payment.
+String _doubtLabel(SmsDoubt d) => switch (d) {
+      SmsDoubt.promotion => 'Looks like a promotion',
+      SmsDoubt.reminder => 'Card statement or reminder',
+      SmsDoubt.unclear => 'No payment words found',
+    };
+
+IconData _doubtIcon(SmsDoubt d) => switch (d) {
+      SmsDoubt.promotion => Icons.campaign_outlined,
+      SmsDoubt.reminder => Icons.receipt_long_outlined,
+      SmsDoubt.unclear => Icons.help_outline_rounded,
+    };
 
 class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
   bool _savingAll = false;
@@ -144,6 +158,25 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
     if (confirmed == true) await provider.clearAllDrafts();
   }
 
+  Future<void> _dismissAll(List<SmsDraftModel> drafts) async {
+    final provider = context.read<SmsDraftProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final ids = [for (final d in drafts) d.id!];
+    await provider.dismissDrafts(ids);
+    HapticFeedback.lightImpact();
+    messenger.showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      content: Text(
+        'Dismissed ${ids.length} ${_plural(ids.length, 'message', 'messages')}',
+        style: GoogleFonts.inter(fontSize: 14),
+      ),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () => provider.restoreDrafts(ids),
+      ),
+    ));
+  }
+
   void _openReview(SmsDraftModel draft) {
     showModalBottomSheet(
       context: context,
@@ -167,16 +200,30 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
           .compareTo(a.transactionDate ?? a.createdAt));
 
     // Withdrawals only move money to cash, so they are not counted as out.
-    final out = pending
+    // Messages that read like adverts or statement reminders wait apart,
+    // for the person to decide; Save All and the totals leave them out.
+    final doubts = {
+      for (final d in pending) d.id: SmsDraftProvider.doubtOf(d),
+    };
+    final unsure = [
+      for (final d in pending)
+        if (doubts[d.id] != null) d
+    ];
+    final sure = [
+      for (final d in pending)
+        if (doubts[d.id] == null) d
+    ];
+
+    final out = sure
         .where((d) => d.txType == TransactionType.expense && !d.isWithdrawal)
         .fold(0.0, (s, d) => s + d.amount);
-    final inn = pending
+    final inn = sure
         .where((d) => d.txType == TransactionType.income)
         .fold(0.0, (s, d) => s + d.amount);
 
     // Group by day, newest first.
     final groups = <DateTime, List<SmsDraftModel>>{};
-    for (final d in pending) {
+    for (final d in sure) {
       final t = d.transactionDate ?? d.createdAt;
       groups.putIfAbsent(DateTime(t.year, t.month, t.day), () => []).add(d);
     }
@@ -249,6 +296,78 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
                     ],
                   ),
                 ),
+                if (unsure.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 24, 0, 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Not sure these are payments',
+                                style: GoogleFonts.inter(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppUi.textPrimary(context),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'They mention an offer or a card reminder. '
+                                'Open one to save it if money really moved.',
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  height: 1.35,
+                                  color: AppUi.textSecondary(context),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton(
+                          onPressed:
+                              _savingAll ? null : () => _dismissAll(unsure),
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(44, 44),
+                          ),
+                          child: Text(
+                            unsure.length == 1 ? 'Dismiss' : 'Dismiss All',
+                            style: GoogleFonts.inter(
+                                fontSize: 15, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    decoration: AppUi.cardDecoration(context),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < unsure.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                                height: 1,
+                                thickness: 1,
+                                indent: 76,
+                                color: AppUi.border(context)),
+                          _DraftRow(
+                            draft: unsure[i],
+                            symbol: symbol,
+                            doubt: doubts[unsure[i].id],
+                            onTap: _savingAll
+                                ? null
+                                : () => _openReview(unsure[i]),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
                 for (final entry in groups.entries) ...[
                   Padding(
                     padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
@@ -292,15 +411,13 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
                 ),
               ],
             ),
-      bottomNavigationBar: pending.isEmpty
+      bottomNavigationBar: sure.isEmpty
           ? null
           : FormSaveButton(
-              label: pending.length == 1
-                  ? 'Save It'
-                  : 'Save All ${pending.length}',
+              label: sure.length == 1 ? 'Save It' : 'Save All ${sure.length}',
               enabled: true,
               busy: _savingAll,
-              onPressed: () => _saveAll(pending),
+              onPressed: () => _saveAll(sure),
             ),
     );
   }
@@ -311,12 +428,14 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
 class _DraftRow extends StatelessWidget {
   final SmsDraftModel draft;
   final String symbol;
+  final SmsDoubt? doubt;
   final VoidCallback? onTap;
 
   const _DraftRow({
     required this.draft,
     required this.symbol,
     required this.onTap,
+    this.doubt,
   });
 
   @override
@@ -326,7 +445,9 @@ class _DraftRow extends StatelessWidget {
 
     IconData icon = Icons.swap_horiz_rounded;
     Color color = AppColors.catOther;
-    if (!isWithdrawal) {
+    if (doubt != null) {
+      icon = _doubtIcon(doubt!);
+    } else if (!isWithdrawal) {
       final c = context.read<CategoryProvider>().findByName(draft.category,
           isIncome ? CategoryType.income : CategoryType.expense);
       icon = c?.icon ?? Icons.more_horiz_rounded;
@@ -334,10 +455,16 @@ class _DraftRow extends StatelessWidget {
     }
 
     final amount = CurrencyFormatter.format(draft.amount, symbol: symbol);
-    final title = isWithdrawal ? 'Cash withdrawal' : draft.title;
-    final subtitle = isWithdrawal
-        ? _source(draft)
-        : '${_source(draft)} · ${draft.category}';
+    final title =
+        isWithdrawal && doubt == null ? 'Cash withdrawal' : draft.title;
+    final subtitle = doubt != null
+        ? '${_doubtLabel(doubt!)} · ${_source(draft)}'
+        : isWithdrawal
+            ? _source(draft)
+            : '${_source(draft)} · ${draft.category}';
+    final amountColor = doubt != null
+        ? AppUi.textSecondary(context)
+        : (isIncome ? _incomeText(context) : null);
     final time = draft.transactionDate == null
         ? null
         : DateFormat('h:mm a').format(draft.transactionDate!);
@@ -385,8 +512,7 @@ class _DraftRow extends StatelessWidget {
                 children: [
                   Text(
                     isIncome ? '+$amount' : amount,
-                    style: _figure(context, 16,
-                        color: isIncome ? _incomeText(context) : null),
+                    style: _figure(context, 16, color: amountColor),
                   ),
                   if (time != null) ...[
                     const SizedBox(height: 2),
@@ -658,6 +784,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
     final to = _to(wallets);
     final accountsError = _accountsError(wallets);
     final canSave = _amount > 0 && accountsError == null;
+    final doubt = SmsDraftProvider.doubtOf(widget.draft);
 
     final cat = context.read<CategoryProvider>().findByName(
         _category,
@@ -719,6 +846,10 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                     ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
                 children: [
+                  if (doubt != null) ...[
+                    _DoubtNote(doubt: doubt),
+                    const SizedBox(height: 16),
+                  ],
                   SmsMessageCard(draft: widget.draft),
                   const SizedBox(height: 24),
                   FormSegmented<DraftKind>(
@@ -842,7 +973,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                       minimumSize: const Size(112, 56),
                       shape: const StadiumBorder(),
                     ),
-                    child: Text('Dismiss',
+                    child: Text(doubt != null ? 'Not a Payment' : 'Dismiss',
                         style: GoogleFonts.inter(
                             fontSize: 16, fontWeight: FontWeight.w600)),
                   ),
@@ -867,7 +998,9 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                                     color: Colors.white, strokeWidth: 2),
                               )
                             : Text(
-                                isWithdrawal ? 'Save Transfer' : 'Save',
+                                doubt != null
+                                    ? 'Save Anyway'
+                                    : (isWithdrawal ? 'Save Transfer' : 'Save'),
                                 style: GoogleFonts.inter(
                                     fontSize: 16, fontWeight: FontWeight.w600),
                               ),
@@ -879,6 +1012,61 @@ class _ReviewSheetState extends State<_ReviewSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Says why the app isn't sure this message is a payment.
+class _DoubtNote extends StatelessWidget {
+  final SmsDoubt doubt;
+  const _DoubtNote({required this.doubt});
+
+  @override
+  Widget build(BuildContext context) {
+    final title = switch (doubt) {
+      SmsDoubt.promotion => 'This looks like a promotion',
+      SmsDoubt.reminder => 'This looks like a card statement or reminder',
+      SmsDoubt.unclear => 'This may not be a payment',
+    };
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: AppUi.raised(context),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(_doubtIcon(doubt),
+              size: 20, color: AppUi.textSecondary(context)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppUi.textPrimary(context),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Save it only if money really moved. Otherwise choose '
+                  'Not a Payment.',
+                  style: GoogleFonts.inter(
+                    fontSize: 14,
+                    height: 1.35,
+                    color: AppUi.textSecondary(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

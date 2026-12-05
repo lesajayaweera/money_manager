@@ -95,6 +95,7 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
         _observing = true;
       }
       await _reloadDrafts();
+      await _dropNonTransactions();
       if (_enabled) {
         await importCaptures();
         _startDrainTimer();
@@ -110,6 +111,24 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<void> _reloadDrafts() async {
     _drafts = await _db.getSmsDrafts();
+  }
+
+  /// Drafts captured before promotions and statement reminders were
+  /// filtered out are dismissed. They stay in the database, so a rescan
+  /// won't bring them back and they can still be restored.
+  Future<void> _dropNonTransactions() async {
+    final ids = [
+      for (final d in _drafts)
+        if (d.isDraft &&
+            d.id != null &&
+            SmsParser.isNotTransaction(messageText(d)))
+          d.id!,
+    ];
+    if (ids.isEmpty) return;
+    for (final id in ids) {
+      await _db.markDraftStatus(id, SmsDraftStatus.dismissed);
+    }
+    await _reloadDrafts();
   }
 
   /// Drains the native pending queue and runs a catch-up inbox scan.
@@ -413,6 +432,24 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
     notifyListeners();
   }
 
+  /// Dismisses several drafts at once, reloading the list only once.
+  Future<void> dismissDrafts(Iterable<int> ids) async {
+    for (final id in ids) {
+      await _db.markDraftStatus(id, SmsDraftStatus.dismissed);
+    }
+    await _reloadDrafts();
+    notifyListeners();
+  }
+
+  /// Puts dismissed drafts back in the inbox (undo for [dismissDrafts]).
+  Future<void> restoreDrafts(Iterable<int> ids) async {
+    for (final id in ids) {
+      await _db.markDraftStatus(id, SmsDraftStatus.draft);
+    }
+    await _reloadDrafts();
+    notifyListeners();
+  }
+
   Future<void> updateDraft(SmsDraftModel updated) async {
     await _db.updateSmsDraft(updated);
     await _reloadDrafts();
@@ -608,6 +645,11 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
   static String messageText(SmsDraftModel draft) =>
       draft.originalBody.trim().isNotEmpty ? draft.originalBody : draft.rawBody;
 
+  /// Why [draft] might not be a real payment (a promotion, a statement
+  /// reminder, ...), or null when it reads like an ordinary alert.
+  static SmsDoubt? doubtOf(SmsDraftModel draft) =>
+      SmsParser.doubtFor(sender: draft.sender, body: messageText(draft));
+
   /// Human-readable description for a saved draft, shown as the transaction's
   /// headline in lists (e.g. "KEELLS SUPER", "Payment via HNB",
   /// "ATM withdrawal · Kandy"). Uses the merchant when the parser found one
@@ -615,8 +657,8 @@ class SmsDraftProvider extends ChangeNotifier with WidgetsBindingObserver {
   static String describe(SmsDraftModel draft) {
     final bank = draft.bank.trim();
     final title = draft.title.trim();
-    final hasMerchant = title.isNotEmpty &&
-        title.toLowerCase() != bank.toLowerCase();
+    final hasMerchant =
+        title.isNotEmpty && title.toLowerCase() != bank.toLowerCase();
 
     if (draft.isWithdrawal) {
       return hasMerchant ? 'ATM withdrawal · $title' : 'ATM withdrawal ($bank)';
