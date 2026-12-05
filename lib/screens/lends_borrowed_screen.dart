@@ -120,7 +120,8 @@ class _LendsBorrowedScreenState extends State<LendsBorrowedScreen> {
                       ),
                     ],
                   ),
-                  SectionHeader(_isLent ? 'People who owe you' : 'People you owe'),
+                  SectionHeader(
+                      _isLent ? 'People who owe you' : 'People you owe'),
                   if (entries.isEmpty)
                     Padding(
                       padding: const EdgeInsets.only(top: 24),
@@ -234,7 +235,7 @@ class _EntryTile extends StatelessWidget {
       AppColors.spending,
     ];
     final color = palette[initial.codeUnitAt(0) % palette.length];
-    final status = entry.status;
+    final status = entry.effectiveStatus;
 
     return InkWell(
       onTap: () => Navigator.of(context).push(
@@ -280,12 +281,19 @@ class _EntryTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${status.label} · due ${CurrencyFormatter.shortDate(entry.dueDate)}',
+                    status == LendBorrowStatus.paid
+                        ? 'Paid back'
+                        : '${status.label} · due ${CurrencyFormatter.shortDate(entry.dueDate)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
                       fontSize: 13,
-                      color: status.color,
+                      fontWeight: status == LendBorrowStatus.overdue
+                          ? FontWeight.w600
+                          : FontWeight.w400,
+                      color: status == LendBorrowStatus.overdue
+                          ? AppUi.errorText(context)
+                          : AppUi.textSecondary(context),
                     ),
                   ),
                 ],

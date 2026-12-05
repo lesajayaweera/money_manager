@@ -633,6 +633,20 @@ class SmsParser {
 
   static bool isWhitelistedSender(String sender) => _findBank(sender) != null;
 
+  /// Bank names exactly as captured SMS report them, so an account the user
+  /// links to one of these receives that bank's messages.
+  static List<String> get bankNames {
+    final names = <String>[];
+    for (final c in _bankConfigs) {
+      if (!names.contains(c.bank)) names.add(c.bank);
+    }
+    for (final p in presetSenders) {
+      final bank = _findBank(p)?.bank ?? p;
+      if (!names.contains(bank)) names.add(bank);
+    }
+    return names;
+  }
+
   /// True when [sender] matches one of the known bank/wallet sender IDs.
   static bool isKnownBankSender(String sender) =>
       bankNameForSender(sender) != null;

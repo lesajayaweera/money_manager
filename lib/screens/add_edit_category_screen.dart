@@ -1,101 +1,233 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
-import '../core/constants/app_colors.dart';
+
 import '../models/category_model.dart';
 import '../providers/category_provider.dart';
-import 'customize_category_screen.dart';
+import '../widgets/form_rows.dart';
 import '../widgets/ui_kit.dart';
 
+/// New or edited category on one screen: a live preview of the badge, the
+/// name, expense or income, an icon (with suggestions that follow the name)
+/// and a colour. Pops with the saved [AppCategory].
 class AddEditCategoryScreen extends StatefulWidget {
   final CategoryType initialType;
   final AppCategory? editCategory;
+
+  /// Prefills the name, e.g. from a search that found nothing.
+  final String? initialName;
 
   const AddEditCategoryScreen({
     super.key,
     required this.initialType,
     this.editCategory,
+    this.initialName,
   });
 
   @override
   State<AddEditCategoryScreen> createState() => _AddEditCategoryScreenState();
 }
 
+/// Words in a category name that point to an icon.
+const Map<String, IconData> _iconWords = {
+  'food': Icons.restaurant_rounded,
+  'eat': Icons.restaurant_rounded,
+  'lunch': Icons.restaurant_rounded,
+  'dinner': Icons.restaurant_rounded,
+  'restaurant': Icons.restaurant_rounded,
+  'grocer': Icons.shopping_cart_rounded,
+  'supermarket': Icons.shopping_cart_rounded,
+  'shop': Icons.shopping_bag_rounded,
+  'cloth': Icons.shopping_bag_rounded,
+  'car': Icons.directions_car_rounded,
+  'transport': Icons.directions_car_rounded,
+  'taxi': Icons.directions_car_rounded,
+  'uber': Icons.directions_car_rounded,
+  'bus': Icons.directions_car_rounded,
+  'fuel': Icons.local_gas_station_rounded,
+  'petrol': Icons.local_gas_station_rounded,
+  'gas': Icons.local_gas_station_rounded,
+  'home': Icons.home_rounded,
+  'house': Icons.home_rounded,
+  'rent': Icons.home_rounded,
+  'bill': Icons.receipt_long_rounded,
+  'utilit': Icons.receipt_long_rounded,
+  'electric': Icons.receipt_long_rounded,
+  'water': Icons.receipt_long_rounded,
+  'phone': Icons.receipt_long_rounded,
+  'health': Icons.medical_services_rounded,
+  'medic': Icons.medical_services_rounded,
+  'doctor': Icons.medical_services_rounded,
+  'pharma': Icons.medical_services_rounded,
+  'gym': Icons.fitness_center_rounded,
+  'fitness': Icons.fitness_center_rounded,
+  'sport': Icons.fitness_center_rounded,
+  'school': Icons.school_rounded,
+  'educat': Icons.school_rounded,
+  'class': Icons.school_rounded,
+  'tuition': Icons.school_rounded,
+  'book': Icons.school_rounded,
+  'travel': Icons.flight_rounded,
+  'trip': Icons.flight_rounded,
+  'holiday': Icons.flight_rounded,
+  'flight': Icons.flight_rounded,
+  'music': Icons.music_note_rounded,
+  'spotify': Icons.headphones_rounded,
+  'subscri': Icons.headphones_rounded,
+  'game': Icons.sports_esports_rounded,
+  'movie': Icons.movie_rounded,
+  'film': Icons.movie_rounded,
+  'netflix': Icons.movie_rounded,
+  'entertain': Icons.movie_rounded,
+  'pet': Icons.pets_rounded,
+  'dog': Icons.pets_rounded,
+  'cat': Icons.pets_rounded,
+  'gift': Icons.card_giftcard_rounded,
+  'present': Icons.card_giftcard_rounded,
+  'love': Icons.favorite_rounded,
+  'date': Icons.favorite_rounded,
+  'kid': Icons.child_care_rounded,
+  'child': Icons.child_care_rounded,
+  'baby': Icons.child_care_rounded,
+  'garden': Icons.eco_rounded,
+  'plant': Icons.eco_rounded,
+  'salary': Icons.monetization_on_rounded,
+  'wage': Icons.monetization_on_rounded,
+  'pay': Icons.monetization_on_rounded,
+  'bonus': Icons.star_rounded,
+  'business': Icons.business_center_rounded,
+  'work': Icons.business_center_rounded,
+  'freelanc': Icons.laptop_rounded,
+  'laptop': Icons.laptop_rounded,
+  'tech': Icons.laptop_rounded,
+  'invest': Icons.trending_up_rounded,
+  'stock': Icons.trending_up_rounded,
+  'dividend': Icons.trending_up_rounded,
+  'saving': Icons.savings_rounded,
+  'interest': Icons.savings_rounded,
+  'exchange': Icons.currency_exchange_rounded,
+  'forex': Icons.currency_exchange_rounded,
+  'cash': Icons.attach_money_rounded,
+  'wallet': Icons.account_balance_wallet_rounded,
+};
+
 class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
-  final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
+  final _nameFocus = FocusNode();
 
   late CategoryType _type;
-  late IconData _selectedIcon;
-  late Color _selectedColor;
-  bool _isSaving = false;
+  late IconData _icon;
+  late Color _color;
+  bool _iconPicked = false;
+  bool _saving = false;
+  bool _triedSave = false;
+
+  bool get _isEditing => widget.editCategory != null;
 
   @override
   void initState() {
     super.initState();
-    _type = widget.editCategory?.type ?? widget.initialType;
-    _selectedIcon =
-        widget.editCategory?.icon ?? AppCategory.availableIcons.first;
-    _selectedColor =
-        widget.editCategory?.color ?? AppCategory.availableColors.first;
-
-    if (widget.editCategory != null) {
-      final e = widget.editCategory!;
-      _nameCtrl.text = e.name;
-      _noteCtrl.text = e.note ?? '';
-    }
+    final e = widget.editCategory;
+    _type = e?.type ?? widget.initialType;
+    _icon = e?.icon ?? Icons.more_horiz_rounded;
+    _color = e?.color ?? AppCategory.availableColors.first;
+    _iconPicked = e != null;
+    _nameCtrl.text = e?.name ?? widget.initialName ?? '';
+    _noteCtrl.text = e?.note ?? '';
+    if (!_isEditing && _nameCtrl.text.isNotEmpty) _suggestIcon();
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
     _noteCtrl.dispose();
+    _nameFocus.dispose();
     super.dispose();
   }
 
+  String get _name => _nameCtrl.text.trim();
+
+  /// Icons whose keyword appears in the name, best first, no repeats.
+  List<IconData> get _suggested {
+    final n = _name.toLowerCase();
+    if (n.isEmpty) return const [];
+    final out = <IconData>[];
+    for (final entry in _iconWords.entries) {
+      if (n.contains(entry.key) && !out.contains(entry.value)) {
+        out.add(entry.value);
+      }
+    }
+    return out.take(5).toList();
+  }
+
+  /// Until the person picks an icon themselves, follow the name.
+  void _suggestIcon() {
+    if (_iconPicked) return;
+    final s = _suggested;
+    _icon = s.isNotEmpty ? s.first : Icons.more_horiz_rounded;
+  }
+
+  String? get _nameError {
+    if (_name.isEmpty) {
+      return _triedSave ? 'Give the category a name.' : null;
+    }
+    final clash = context.read<CategoryProvider>().categoriesForType(_type).any(
+        (c) =>
+            c.name.toLowerCase() == _name.toLowerCase() &&
+            !(_isEditing &&
+                c.name == widget.editCategory!.name &&
+                c.type == widget.editCategory!.type));
+    if (!clash) return null;
+    final kind = _type == CategoryType.expense ? 'an expense' : 'an income';
+    return 'You already have $kind category called "$_name".';
+  }
+
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-    setState(() => _isSaving = true);
+    if (_saving) return;
+    setState(() => _triedSave = true);
+    if (_name.isEmpty || _nameError != null) {
+      _nameFocus.requestFocus();
+      return;
+    }
+    setState(() => _saving = true);
 
     final provider = context.read<CategoryProvider>();
-    final name = _nameCtrl.text.trim();
-    final newCategory = widget.editCategory?.copyWith(
-          name: name,
-          icon: _selectedIcon,
-          color: _selectedColor,
-          type: _type,
-          note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
-          parentCategory: null,
-          monthlyBudget: null,
-        ) ??
-        AppCategory(
-          name: name,
-          icon: _selectedIcon,
-          color: _selectedColor,
-          type: _type,
-          isDefault: false,
-          note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
-          includeInReports: true,
-          showOnDashboard: true,
-          isActive: true,
-        );
+    final note = _noteCtrl.text.trim();
+    final e = widget.editCategory;
+    final saved = AppCategory(
+      id: e?.id,
+      name: _name,
+      icon: _icon,
+      color: _color,
+      type: _type,
+      isDefault: e?.isDefault ?? false,
+      parentCategory: e?.parentCategory,
+      subcategories: e?.subcategories ?? const [],
+      monthlyBudget: e?.monthlyBudget,
+      note: note.isEmpty ? null : note,
+      includeInReports: e?.includeInReports ?? true,
+      showOnDashboard: e?.showOnDashboard ?? true,
+      isActive: e?.isActive ?? true,
+      usageCount: e?.usageCount ?? 0,
+    );
 
-    if (widget.editCategory != null) {
-      provider.updateCategory(widget.editCategory!, newCategory);
+    if (e != null) {
+      provider.updateCategory(e, saved);
     } else {
-      provider.addCategory(newCategory);
+      provider.addCategory(saved);
     }
-
-    await Future.delayed(const Duration(milliseconds: 200));
-    if (mounted) Navigator.pop(context, newCategory);
+    HapticFeedback.lightImpact();
+    if (mounted) Navigator.pop(context, saved);
   }
 
   @override
   Widget build(BuildContext context) {
-    final isEditing = widget.editCategory != null;
-    final previewName =
-        _nameCtrl.text.trim().isEmpty ? 'Category' : _nameCtrl.text.trim();
+    final nameError = _nameError;
+    final suggested = _suggested;
+    final others =
+        AppCategory.availableIcons.where((i) => !suggested.contains(i));
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -103,413 +235,340 @@ class _AddEditCategoryScreenState extends State<AddEditCategoryScreen> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          style: AppUi.roundIconStyle(context),
-          icon: Icon(Icons.chevron_left_rounded,
-              color: Theme.of(context).textTheme.titleLarge?.color ??
-                  Colors.white),
-          onPressed: () => Navigator.pop(context),
+        leading: Padding(
+          padding: const EdgeInsets.only(left: 8),
+          child: IconButton(
+            tooltip: 'Back',
+            style: AppUi.roundIconStyle(context),
+            icon: const Icon(Icons.chevron_left_rounded, size: 22),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
         ),
         title: Text(
-          isEditing ? 'Edit Category' : 'Add Category',
+          _isEditing ? 'Edit Category' : 'New Category',
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color:
-                Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+            color: AppUi.textPrimary(context),
           ),
         ),
         centerTitle: true,
       ),
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
+      body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        children: [
+          // ── Preview + name ──────────────────────────────────────────────
+          Center(
+            child: _BadgePreview(icon: _icon, color: _color),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: _nameCtrl,
+            focusNode: _nameFocus,
+            autofocus: !_isEditing && _nameCtrl.text.isEmpty,
+            textAlign: TextAlign.center,
+            maxLength: 30,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            onChanged: (_) => setState(_suggestIcon),
+            onSubmitted: (_) => FocusScope.of(context).unfocus(),
+            style: GoogleFonts.inter(
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: AppUi.textPrimary(context),
+            ),
+            decoration: bareInput(
+              counterText: '',
+              hintText: 'Category name',
+              hintStyle: GoogleFonts.inter(
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+                color: AppUi.textHint(context),
+              ),
+            ),
+          ),
+          if (nameError != null)
+            Center(
+              child: FormErrorText(
+                nameError,
+                padding: const EdgeInsets.only(top: 8),
+              ),
+            ),
+          const SizedBox(height: 24),
+
+          // ── Type ────────────────────────────────────────────────────────
+          if (_isEditing && widget.editCategory!.isDefault)
+            FormHintText(
+              _type == CategoryType.expense
+                  ? 'A built-in expense category.'
+                  : 'A built-in income category.',
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+            )
+          else
+            FormSegmented<CategoryType>(
+              options: const [
+                (CategoryType.expense, 'Expense'),
+                (CategoryType.income, 'Income'),
+              ],
+              selected: _type,
+              onChanged: (t) => setState(() => _type = t),
+            ),
+
+          // ── Icons ───────────────────────────────────────────────────────
+          if (suggested.isNotEmpty) ...[
+            const SectionHeader(
+              'Suggested icons',
+              padding: EdgeInsets.fromLTRB(4, 28, 4, 12),
+            ),
+            _IconGrid(
+              icons: suggested,
+              selected: _icon,
+              color: _color,
+              onPick: _pickIcon,
+            ),
+          ],
+          SectionHeader(
+            suggested.isEmpty ? 'Icon' : 'All icons',
+            padding: const EdgeInsets.fromLTRB(4, 28, 4, 12),
+          ),
+          _IconGrid(
+            icons: others.toList(),
+            selected: _icon,
+            color: _color,
+            onPick: _pickIcon,
+          ),
+
+          // ── Colour ──────────────────────────────────────────────────────
+          const SectionHeader(
+            'Colour',
+            padding: EdgeInsets.fromLTRB(4, 28, 4, 12),
+          ),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
             children: [
-              // ── Preview Card ────────────────────────────────────────────────
-              Column(
-                children: [
-                  Container(
-                    width: 120,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).brightness == Brightness.dark
-                          ? AppColors.darkPrimarySurface
-                          : AppColors.primarySurface,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      children: [
-                        CircleAvatar(
-                          radius: 28,
-                          backgroundColor: _selectedColor,
-                          child: Icon(_selectedIcon,
-                              color: Colors.white, size: 26),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          previewName,
-                          textAlign: TextAlign.center,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            color:
-                                Theme.of(context).textTheme.titleLarge?.color ??
-                                    Colors.white,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            _type == CategoryType.expense
-                                ? 'Expense'
-                                : 'Income',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Preview',
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      color: Theme.of(context).textTheme.bodyMedium?.color ??
-                          Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 32),
-
-              // ── Form Column ──────────────────────────────────────────────
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Category Name
-                  const _FormLabel('Category Name'),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _nameCtrl,
-                    onChanged: (_) => setState(() {}),
-                    style: GoogleFonts.inter(
-                        fontSize: 15,
-                        color: Theme.of(context).textTheme.titleLarge?.color ??
-                            Colors.white),
-                    decoration: _inputDecor('e.g. Pet Care'),
-                    validator: (v) {
-                      if (v == null || v.trim().isEmpty) {
-                        return 'Enter a category name';
-                      }
-                      return null;
-                    },
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Type toggle
-                  const _FormLabel('Type'),
-                  const SizedBox(height: 8),
-                  _TypeToggle(
-                    selected: _type,
-                    onChanged: (t) => setState(() => _type = t),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Icon picker
-                  const _FormLabel('Icon'),
-                  const SizedBox(height: 8),
-                  GestureDetector(
-                    onTap: () => _openCustomize(),
-                    child: _PickerField(
-                      child: Row(
-                        children: [
-                          Icon(_selectedIcon, color: _selectedColor, size: 22),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Choose icon',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                  fontSize: 14,
-                                  color: Theme.of(context)
-                                          .textTheme
-                                          .bodySmall
-                                          ?.color ??
-                                      Colors.white),
-                            ),
-                          ),
-                          Icon(Icons.chevron_right_rounded,
-                              color: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.color ??
-                                  Colors.white,
-                              size: 20),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Color picker
-                  const _FormLabel('Color'),
-                  const SizedBox(height: 8),
-                  GestureDetector(
-                    onTap: () => _openCustomize(),
-                    child: _PickerField(
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                              backgroundColor: _selectedColor, radius: 12),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              '#${_selectedColor.toARGB32().toRadixString(16).toUpperCase().substring(2)}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                  fontSize: 14,
-                                  color: Theme.of(context)
-                                          .textTheme
-                                          .titleLarge
-                                          ?.color ??
-                                      Colors.white),
-                            ),
-                          ),
-                          Icon(Icons.keyboard_arrow_down_rounded,
-                              color: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
-                                      ?.color ??
-                                  Colors.white,
-                              size: 20),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-
-                  // Note
-                  const _FormLabel('Note (Optional)'),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: _noteCtrl,
-                    maxLines: 3,
-                    style: GoogleFonts.inter(
-                        fontSize: 14,
-                        color: Theme.of(context).textTheme.titleLarge?.color ??
-                            Colors.white),
-                    decoration: _inputDecor('Add a note...'),
-                  ),
-                  const SizedBox(height: 28),
-
-                  // Save button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton(
-                      onPressed: _isSaving ? null : _save,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
-                      ),
-                      child: _isSaving
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2.5, color: Colors.white),
-                            )
-                          : Text(
-                              'Save Category',
-                              style: GoogleFonts.inter(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
+              for (var i = 0; i < AppCategory.availableColors.length; i++)
+                _ColourDot(
+                  color: AppCategory.availableColors[i],
+                  label: _colourNames[i],
+                  selected: AppCategory.availableColors[i].toARGB32() ==
+                      _color.toARGB32(),
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _color = AppCategory.availableColors[i]);
+                  },
+                ),
             ],
           ),
-        ),
-      ),
-    );
-  }
 
-  Future<void> _openCustomize() async {
-    final result = await Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => CustomizeCategoryScreen(
-          categoryName: _nameCtrl.text.trim().isEmpty
-              ? 'Category'
-              : _nameCtrl.text.trim(),
-          categoryType: _type,
-          initialIcon: _selectedIcon,
-          initialColor: _selectedColor,
-        ),
-      ),
-    );
-    if (result != null && mounted) {
-      setState(() {
-        _selectedIcon = result['icon'] as IconData;
-        _selectedColor = result['color'] as Color;
-      });
-    }
-  }
-
-  InputDecoration _inputDecor(String hint) => InputDecoration(
-        hintText: hint,
-        hintStyle: GoogleFonts.inter(
-            color: Theme.of(context).textTheme.bodySmall?.color ?? Colors.white,
-            fontSize: 14),
-        filled: true,
-        fillColor: Theme.of(context).colorScheme.surface,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.expense),
-        ),
-      );
-}
-
-// ─── Sub-widgets ──────────────────────────────────────────────────────────────
-
-class _FormLabel extends StatelessWidget {
-  final String text;
-  const _FormLabel(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: GoogleFonts.inter(
-        fontSize: 13,
-        fontWeight: FontWeight.w500,
-        color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-      ),
-    );
-  }
-}
-
-class _PickerField extends StatelessWidget {
-  final Widget child;
-  const _PickerField({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: child,
-    );
-  }
-}
-
-class _TypeToggle extends StatelessWidget {
-  final CategoryType selected;
-  final ValueChanged<CategoryType> onChanged;
-  const _TypeToggle({required this.selected, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 42,
-      decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.darkSurface2
-            : Theme.of(context).brightness == Brightness.dark
-                ? AppColors.darkSurface2
-                : const Color(0xFFF0F0F5),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Row(
-        children: [
-          _ToggleBtn(
-            label: 'Expense',
-            isActive: selected == CategoryType.expense,
-            onTap: () => onChanged(CategoryType.expense),
-          ),
-          _ToggleBtn(
-            label: 'Income',
-            isActive: selected == CategoryType.income,
-            onTap: () => onChanged(CategoryType.income),
+          // ── Note ────────────────────────────────────────────────────────
+          const SizedBox(height: 28),
+          Container(
+            decoration: AppUi.cardDecoration(context),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            child: Row(
+              children: [
+                const FormRowIcon(Icons.notes_rounded),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: TextField(
+                    controller: _noteCtrl,
+                    maxLength: 120,
+                    maxLines: null,
+                    textCapitalization: TextCapitalization.sentences,
+                    style: GoogleFonts.inter(
+                        fontSize: 16, color: AppUi.textPrimary(context)),
+                    decoration: bareInput(
+                      counterText: '',
+                      hintText: 'Note (optional)',
+                      hintStyle: GoogleFonts.inter(
+                          fontSize: 16, color: AppUi.textHint(context)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
+      bottomNavigationBar: FormSaveButton(
+        label: _isEditing ? 'Save Changes' : 'Create Category',
+        enabled: _name.isNotEmpty && nameError == null,
+        busy: _saving,
+        onPressed: _save,
+      ),
+    );
+  }
+
+  void _pickIcon(IconData icon) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _icon = icon;
+      _iconPicked = true;
+    });
+  }
+}
+
+const List<String> _colourNames = [
+  'Purple',
+  'Blue',
+  'Teal',
+  'Cyan',
+  'Amber',
+  'Orange',
+  'Pink',
+  'Grey',
+];
+
+// ── Pieces ──────────────────────────────────────────────────────────────────
+
+class _BadgePreview extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  const _BadgePreview({required this.icon, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: AnimatedContainer(
+        duration: MediaQuery.of(context).disableAnimations
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        width: 88,
+        height: 88,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: AppUi.isDark(context) ? 0.22 : 0.16),
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: Icon(icon, color: color, size: 44),
+      ),
     );
   }
 }
 
-class _ToggleBtn extends StatelessWidget {
-  final String label;
-  final bool isActive;
-  final VoidCallback onTap;
-  const _ToggleBtn(
-      {required this.label, required this.isActive, required this.onTap});
+class _IconGrid extends StatelessWidget {
+  final List<IconData> icons;
+  final IconData selected;
+  final Color color;
+  final ValueChanged<IconData> onPick;
+
+  const _IconGrid({
+    required this.icons,
+    required this.selected,
+    required this.color,
+    required this.onPick,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
+    return LayoutBuilder(builder: (context, c) {
+      // As many 52pt circles as fit, at least 12pt apart.
+      final perRow = ((c.maxWidth + 12) / (52 + 12)).floor().clamp(4, 8);
+      final size = (c.maxWidth - 12 * (perRow - 1)) / perRow;
+      return Wrap(
+        spacing: 12,
+        runSpacing: 12,
+        children: [
+          for (final icon in icons)
+            _IconChoice(
+              icon: icon,
+              size: size,
+              color: color,
+              selected: icon == selected,
+              onTap: () => onPick(icon),
+            ),
+        ],
+      );
+    });
+  }
+}
+
+class _IconChoice extends StatelessWidget {
+  final IconData icon;
+  final double size;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _IconChoice({
+    required this.icon,
+    required this.size,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Icon',
       child: GestureDetector(
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          margin: const EdgeInsets.all(3),
+        child: Container(
+          width: size,
+          height: size,
           decoration: BoxDecoration(
-            color: isActive ? AppColors.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            label,
-            style: GoogleFonts.inter(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: isActive
-                  ? Colors.white
-                  : Theme.of(context).textTheme.bodyMedium?.color ??
-                      Colors.white,
+            shape: BoxShape.circle,
+            color: selected
+                ? color.withValues(alpha: AppUi.isDark(context) ? 0.22 : 0.16)
+                : AppUi.raised(context),
+            border: Border.all(
+              color: selected ? color : Colors.transparent,
+              width: 2,
             ),
+          ),
+          child: Icon(
+            icon,
+            size: 24,
+            color: selected ? color : AppUi.textSecondary(context),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ColourDot extends StatelessWidget {
+  final Color color;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _ColourDot({
+    required this.color,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 48,
+          height: 48,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: selected ? AppUi.textPrimary(context) : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: Container(
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            child: selected
+                ? const Icon(Icons.check_rounded, color: Colors.white, size: 20)
+                : null,
           ),
         ),
       ),

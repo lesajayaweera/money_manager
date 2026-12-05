@@ -71,6 +71,57 @@ class AppCategory {
     );
   }
 
+  // ─── Database ─────────────────────────────────────────────────────────────
+
+  Map<String, dynamic> toMap({int? sortOrder}) => {
+        if (id != null) 'id': id,
+        'name': name,
+        'type': type.name,
+        'icon': icon.codePoint,
+        'color': color.toARGB32(),
+        'is_default': isDefault ? 1 : 0,
+        'parent_category': parentCategory,
+        'subcategories': subcategories.join('\n'),
+        'monthly_budget': monthlyBudget,
+        'note': note,
+        'include_in_reports': includeInReports ? 1 : 0,
+        'show_on_dashboard': showOnDashboard ? 1 : 0,
+        'is_active': isActive ? 1 : 0,
+        'usage_count': usageCount,
+        if (sortOrder != null) 'sort_order': sortOrder,
+      };
+
+  factory AppCategory.fromMap(Map<String, dynamic> m) {
+    final subs = (m['subcategories'] as String?) ?? '';
+    return AppCategory(
+      id: m['id'] as int?,
+      name: m['name'] as String,
+      type: m['type'] == CategoryType.income.name
+          ? CategoryType.income
+          : CategoryType.expense,
+      icon: iconFromCode(m['icon'] as int?),
+      color: Color(m['color'] as int),
+      isDefault: m['is_default'] == 1,
+      parentCategory: m['parent_category'] as String?,
+      subcategories: subs.isEmpty ? const [] : subs.split('\n'),
+      monthlyBudget: (m['monthly_budget'] as num?)?.toDouble(),
+      note: m['note'] as String?,
+      includeInReports: m['include_in_reports'] != 0,
+      showOnDashboard: m['show_on_dashboard'] != 0,
+      isActive: m['is_active'] != 0,
+      usageCount: (m['usage_count'] as int?) ?? 0,
+    );
+  }
+
+  /// Every icon a category can have, looked up by code point. A fixed list
+  /// keeps icon tree-shaking working in release builds.
+  static IconData iconFromCode(int? code) {
+    for (final i in [...availableIcons, Icons.people_rounded]) {
+      if (i.codePoint == code) return i;
+    }
+    return Icons.more_horiz_rounded;
+  }
+
   // ─── Selectable Icons ─────────────────────────────────────────────────────
   static const List<IconData> availableIcons = [
     Icons.card_giftcard_rounded,

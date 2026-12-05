@@ -68,7 +68,14 @@ class MoneyManagerApp extends StatelessWidget {
           create: (_) => LendBorrowProvider()..loadEntries(),
         ),
         ChangeNotifierProvider(
-          create: (_) => CategoryProvider(),
+          create: (context) => CategoryProvider()
+            // A renamed category also renames it on saved transactions
+            // and budget lines; reload those so screens show the new name.
+            ..onCategoryRenamed = (() {
+              context.read<TransactionProvider>().loadAll();
+              context.read<BudgetProvider>().loadBudgets();
+            })
+            ..load(),
         ),
         ChangeNotifierProvider(
           create: (_) => WalletProvider()..loadWallets(),
@@ -101,9 +108,8 @@ class MoneyManagerApp extends StatelessWidget {
             statusBarColor: Colors.transparent,
             statusBarIconBrightness:
                 isDark ? Brightness.light : Brightness.dark,
-            systemNavigationBarColor: isDark
-                ? const Color(0xFF1C1C2E)
-                : Colors.white,
+            systemNavigationBarColor:
+                isDark ? const Color(0xFF1C1C2E) : Colors.white,
             systemNavigationBarIconBrightness:
                 isDark ? Brightness.light : Brightness.dark,
           );
@@ -116,8 +122,7 @@ class MoneyManagerApp extends StatelessWidget {
               debugShowCheckedModeBanner: false,
               theme: AppTheme.lightTheme,
               darkTheme: AppTheme.darkTheme,
-              themeMode:
-                  isDark ? ThemeMode.dark : ThemeMode.light,
+              themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
               home: showInitialSplash
                   ? const SplashScreen()
                   : const MainScaffold(),

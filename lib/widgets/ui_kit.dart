@@ -32,6 +32,11 @@ class AppUi {
   static Color textHint(BuildContext context) =>
       isDark(context) ? AppColors.darkTextHint : AppColors.textHint;
 
+  /// Error / warning text with at least 4.5:1 on light and dark surfaces
+  /// (the brand expense colour is only 3.2:1 on white).
+  static Color errorText(BuildContext context) =>
+      isDark(context) ? AppColors.expense : const Color(0xFFB8432B);
+
   /// Round, card-filled icon button (back / close / edit in headers).
   static ButtonStyle roundIconStyle(BuildContext context) =>
       IconButton.styleFrom(

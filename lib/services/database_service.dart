@@ -7,13 +7,14 @@ import '../models/lend_borrow_model.dart';
 import '../models/wallet_model.dart';
 import '../models/budget_model.dart';
 import '../models/sms_draft_model.dart';
+import '../models/category_model.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._internal();
   DatabaseService._internal();
 
   static const String _dbName = 'money_manager.db';
-  static const int _dbVersion = 17;
+  static const int _dbVersion = 18;
   static const String _tableName = 'transactions';
   static const String _draftsTable = 'sms_drafts';
 
@@ -155,6 +156,7 @@ class DatabaseService {
     ''');
 
     await _createSmsDraftsTable(db);
+    await _createCategoriesTable(db);
 
     // Seed with sample data
     await _seedSampleData(db);
@@ -370,6 +372,47 @@ class DatabaseService {
         } catch (_) {}
       }
     }
+    if (oldVersion < 18) {
+      // Categories used to live only in memory; keep them from now on.
+      await _createCategoriesTable(db);
+    }
+  }
+
+  /// Creates the categories table and fills it with the built-in categories
+  /// the first time.
+  Future<void> _createCategoriesTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL,
+        icon INTEGER NOT NULL,
+        color INTEGER NOT NULL,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        parent_category TEXT,
+        subcategories TEXT NOT NULL DEFAULT '',
+        monthly_budget REAL,
+        note TEXT,
+        include_in_reports INTEGER NOT NULL DEFAULT 1,
+        show_on_dashboard INTEGER NOT NULL DEFAULT 1,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        usage_count INTEGER NOT NULL DEFAULT 0,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    final count = Sqflite.firstIntValue(
+            await db.rawQuery('SELECT COUNT(*) FROM categories')) ??
+        0;
+    if (count > 0) return;
+    final batch = db.batch();
+    var order = 0;
+    for (final c in [
+      ...AppCategory.defaultExpenseCategories,
+      ...AppCategory.defaultIncomeCategories,
+    ]) {
+      batch.insert('categories', c.toMap(sortOrder: order++));
+    }
+    await batch.commit(noResult: true);
   }
 
   Future<void> _createSmsDraftsTable(Database db) async {
@@ -707,6 +750,69 @@ class DatabaseService {
       ORDER BY month ASC
     """);
     return results;
+  }
+
+  // ─── Categories ───────────────────────────────────────────────────────────
+
+  Future<List<AppCategory>> getAllCategories() async {
+    final db = await database;
+    final rows = await db.query('categories', orderBy: 'sort_order, id');
+    return rows.map(AppCategory.fromMap).toList();
+  }
+
+  Future<int> insertCategory(AppCategory c) async {
+    final db = await database;
+    final next = Sqflite.firstIntValue(await db.rawQuery(
+            'SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories')) ??
+        0;
+    final map = c.toMap(sortOrder: next)..remove('id');
+    return db.insert('categories', map);
+  }
+
+  /// Saves [updated] over [old]. A new name is carried over to the
+  /// transactions (and budget lines) that used the old one, so nothing
+  /// ends up filed under a category that no longer exists.
+  Future<void> updateCategory(AppCategory old, AppCategory updated) async {
+    final db = await database;
+    await db.transaction((txn) async {
+      final map = updated.toMap()..remove('id');
+      if (old.id != null) {
+        await txn
+            .update('categories', map, where: 'id = ?', whereArgs: [old.id]);
+      } else {
+        await txn.update('categories', map,
+            where: 'name = ? AND type = ?',
+            whereArgs: [old.name, old.type.name]);
+      }
+      // Only a rename is carried over: a transaction's own type (and so
+      // every balance) never changes because its category did.
+      if (old.name != updated.name && old.type == updated.type) {
+        await txn.update(
+          _tableName,
+          {'category': updated.name},
+          where: 'category = ? AND type = ?',
+          whereArgs: [old.name, old.type.name],
+        );
+        if (old.type == CategoryType.expense) {
+          await txn.update(
+            'budget_categories',
+            {'category_name': updated.name},
+            where: 'category_name = ?',
+            whereArgs: [old.name],
+          );
+        }
+      }
+    });
+  }
+
+  Future<void> deleteCategory(AppCategory c) async {
+    final db = await database;
+    if (c.id != null) {
+      await db.delete('categories', where: 'id = ?', whereArgs: [c.id]);
+    } else {
+      await db.delete('categories',
+          where: 'name = ? AND type = ?', whereArgs: [c.name, c.type.name]);
+    }
   }
 
   Future<void> closeDatabase() async {
