@@ -17,7 +17,7 @@ import 'providers/settings_provider.dart';
 import 'providers/sms_draft_provider.dart';
 import 'providers/transaction_provider.dart';
 import 'providers/wallet_provider.dart';
-import 'screens/splash_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'services/budget_alert_service.dart';
 import 'services/database_service.dart';
 
@@ -124,7 +124,7 @@ class MoneyManagerApp extends StatelessWidget {
               darkTheme: AppTheme.darkTheme,
               themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
               home: showInitialSplash
-                  ? const SplashScreen()
+                  ? const OnboardingScreen()
                   : const MainScaffold(),
               routes: {
                 '/main': (_) => const MainScaffold(),

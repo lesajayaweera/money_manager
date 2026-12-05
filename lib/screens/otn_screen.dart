@@ -1,21 +1,24 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
 import '../models/otn_models.dart';
 import '../providers/otn_provider.dart';
 import '../providers/settings_provider.dart';
+import '../widgets/form_rows.dart';
+import '../widgets/ui_kit.dart';
 import 'add_work_log_screen.dart';
 import 'otn_setup_screen.dart';
-import '../widgets/ui_kit.dart';
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  OtnScreen — main scaffold
-// ─────────────────────────────────────────────────────────────────────────────
-
+/// Work days, overtime and the take-home pay they add up to, one month at a
+/// time. Reads like a timesheet and a payslip: the month as a grid of days,
+/// hours in plain rows, and pay as ruled earnings and deductions.
 class OtnScreen extends StatefulWidget {
   const OtnScreen({super.key});
 
@@ -28,24 +31,18 @@ class _OtnScreenState extends State<OtnScreen>
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
   late final TabController _tabController;
 
-  // Show 6 months ending at current month
+  /// The six months ending with this one.
   late final List<DateTime> _months;
+
+  static const _tabs = ['Overview', 'Daily Log', 'Payslip', 'Setup'];
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: _tabs.length, vsync: this);
     _tabController.addListener(() => setState(() {}));
-
     final now = DateTime.now();
-    _months = List.generate(
-      6,
-      (i) => DateTime(now.year, now.month - 5 + i),
-    );
-    // Clamp _month to current if it's not in the list
-    if (!_months.any((m) => m.year == _month.year && m.month == _month.month)) {
-      _month = _months.last;
-    }
+    _months = List.generate(6, (i) => DateTime(now.year, now.month - 5 + i));
   }
 
   @override
@@ -54,46 +51,65 @@ class _OtnScreenState extends State<OtnScreen>
     super.dispose();
   }
 
+  bool get _isCurrentMonth {
+    final now = DateTime.now();
+    return _month.year == now.year && _month.month == now.month;
+  }
+
   Future<void> _openAdd({WorkLogEntry? existing, DateTime? forDate}) async {
+    // New days start on the tapped day, today in this month, or the 1st of
+    // an earlier month.
+    final start = forDate ?? (_isCurrentMonth ? DateTime.now() : _month);
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => Padding(
+      builder: (sheetContext) => Padding(
         padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).viewInsets.bottom,
+          bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
         ),
-        child: AddWorkLogScreen(
-          existing: existing,
-          initialMonth: forDate ?? _month,
-        ),
+        child: AddWorkLogScreen(existing: existing, initialMonth: start),
       ),
     );
   }
 
+  Future<void> _openDay(DateTime date, WorkLogEntry? entry) =>
+      entry != null ? _openAdd(existing: entry) : _openAdd(forDate: date);
+
   Future<void> _deleteEntry(WorkLogEntry entry) async {
+    final day = DateFormat('EEE d MMM')
+        .format(DateTime(entry.year, entry.month, entry.day));
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: Theme.of(context).colorScheme.surface,
+        backgroundColor: AppUi.card(context),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Delete Day?',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+        title: Text('Delete $day?',
+            style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppUi.textPrimary(context))),
         content: Text(
-          'Remove the entry for day ${entry.day}?',
-          style: GoogleFonts.inter(fontSize: 14),
+          'The ${entry.status.label.toLowerCase()} entry for this day will be '
+          'removed from the month.',
+          style: GoogleFonts.inter(
+              fontSize: 15, color: AppUi.textSecondary(context)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, false),
             child: Text('Cancel',
-                style: GoogleFonts.inter(color: AppColors.primary)),
+                style: GoogleFonts.inter(
+                    fontSize: 15, color: AppUi.textPrimary(context))),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogCtx, true),
             child: Text('Delete',
-                style: GoogleFonts.inter(color: AppColors.expense)),
+                style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppUi.errorText(context))),
           ),
         ],
       ),
@@ -105,44 +121,53 @@ class _OtnScreenState extends State<OtnScreen>
 
   @override
   Widget build(BuildContext context) {
+    final onSetup = _tabController.index == 3;
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _openAdd(),
-        elevation: 6,
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add_rounded, size: 28),
-      ),
+      floatingActionButton: onSetup
+          ? null
+          : FloatingActionButton(
+              tooltip: 'Log a day',
+              onPressed: () => _openAdd(),
+              elevation: 2,
+              highlightElevation: 4,
+              shape: const CircleBorder(),
+              child: const Icon(Icons.add_rounded, size: 28),
+            ),
       body: Consumer<OtnProvider>(
         builder: (context, provider, _) {
           if (provider.isLoading && provider.entries.isEmpty) {
             return Center(
                 child: CircularProgressIndicator(color: AppColors.primary));
           }
+          final stats = provider.statsForMonth(_month.year, _month.month);
+          final entries = provider.entriesForMonth(_month.year, _month.month);
+          final pay = _Payslip(stats, provider.settings);
           return NestedScrollView(
-            headerSliverBuilder: (context, innerBoxIsScrolled) => [
-              _buildSliverAppBar(context, provider),
-            ],
+            headerSliverBuilder: (context, _) => [_buildAppBar(context)],
             body: TabBarView(
               controller: _tabController,
               children: [
-                _DashboardTab(
-                  stats: provider.statsForMonth(_month.year, _month.month),
+                _OverviewTab(
+                  stats: stats,
+                  entries: entries,
                   month: _month,
-                  onTapToday: (date) => _openAdd(forDate: date),
-                  todayEntry: _todayEntry(provider),
+                  pay: pay,
+                  isCurrentMonth: _isCurrentMonth,
+                  onOpenDay: _openDay,
                 ),
                 _DailyLogTab(
-                  stats: provider.statsForMonth(_month.year, _month.month),
-                  entries: provider.entriesForMonth(_month.year, _month.month),
+                  stats: stats,
+                  entries: entries,
                   month: _month,
                   onEdit: (e) => _openAdd(existing: e),
                   onDelete: _deleteEntry,
                 ),
-                _PayPreviewTab(
-                  stats: provider.statsForMonth(_month.year, _month.month),
+                _PayslipTab(
+                  stats: stats,
                   settings: provider.settings,
                   month: _month,
+                  pay: pay,
                 ),
                 const OtnSetupScreen(),
               ],
@@ -153,144 +178,205 @@ class _OtnScreenState extends State<OtnScreen>
     );
   }
 
-  WorkLogEntry? _todayEntry(OtnProvider provider) {
-    final now = DateTime.now();
-    final entries = provider.entriesForMonth(now.year, now.month);
-    try {
-      return entries.firstWhere((e) => e.day == now.day);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  SliverAppBar _buildSliverAppBar(BuildContext context, OtnProvider provider) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final symbol = context.watch<SettingsProvider>().currencySymbol;
-    final stats = provider.statsForMonth(_month.year, _month.month);
-    final s = provider.settings;
-    final basic = s.basicSalary;
-    final ot = stats.otHours * s.overtimeRatePerHour;
-    final totalAllowances =
-        s.allowances.fold<double>(0, (sum, a) => sum + a.amount);
-    final epfBase = basic +
-        s.allowances
-            .where((a) => a.epfEligible)
-            .fold<double>(0, (sum, a) => sum + a.amount);
-    final gross = basic + ot + totalAllowances;
-    final processing = s.processing;
-    final ebf1 = epfBase * (s.epfRate / 100);
-    final etf = epfBase * (s.etfRate / 100);
-    final customDeductionsTotal =
-        s.deductions.fold<double>(0, (sum, d) => sum + d.amount);
-    final netPay = gross - processing - ebf1 - etf - customDeductionsTotal;
-
+  SliverAppBar _buildAppBar(BuildContext context) {
     return SliverAppBar(
       pinned: true,
-      floating: false,
-      expandedHeight: 0,
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       elevation: 0,
+      scrolledUnderElevation: 0,
       surfaceTintColor: Colors.transparent,
-      leading: IconButton(
-        style: AppUi.roundIconStyle(context),
-        icon: Icon(Icons.chevron_left_rounded,
-            size: 20, color: Theme.of(context).textTheme.titleLarge?.color),
-        onPressed: () => Navigator.of(context).pop(),
+      leadingWidth: 64,
+      leading: Center(child: roundBackButton(context)),
+      centerTitle: true,
+      title: Text(
+        'OT & Salary',
+        style: GoogleFonts.inter(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          color: AppUi.textPrimary(context),
+        ),
       ),
-      title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'OT & Salary Tracker',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).textTheme.titleLarge?.color,
-            ),
-          ),
-          if (netPay > 0)
-            Text(
-              'Est. net: $symbol ${_fmtNum(netPay)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 12,
-                color: Theme.of(context).textTheme.bodySmall?.color,
-              ),
-            ),
-        ],
-      ),
-      actions: const [
-        SizedBox(width: 4),
-      ],
       bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(108),
+        preferredSize: const Size.fromHeight(104),
         child: Column(
           children: [
-            _buildMonthChips(isDark),
-            _buildTabBar(isDark),
+            _MonthChips(
+              months: _months,
+              selected: _month,
+              onChanged: (m) => setState(() => _month = m),
+            ),
+            _TabStrip(
+              labels: _tabs,
+              index: _tabController.index,
+              onTap: _tabController.animateTo,
+            ),
           ],
         ),
       ),
     );
   }
+}
 
-  String _fmtNum(double v) {
-    if (v >= 1000000) return '${(v / 1000000).toStringAsFixed(1)}M';
-    if (v >= 1000) return '${(v / 1000).toStringAsFixed(1)}K';
-    return v.toStringAsFixed(0);
+// ─────────────────────────────────────────────────────────────────────────────
+//  Shared pieces
+// ─────────────────────────────────────────────────────────────────────────────
+
+String _hours(double h) =>
+    '${h == h.truncateToDouble() ? h.toStringAsFixed(0) : h.toStringAsFixed(1)}h';
+
+String _clock(String? t) {
+  if (t == null || t.isEmpty) return '--:--';
+  final parts = t.split(':');
+  if (parts.length != 2) return t;
+  final hour = int.tryParse(parts[0]) ?? 0;
+  final min = int.tryParse(parts[1]) ?? 0;
+  final period = hour >= 12 ? 'PM' : 'AM';
+  final h = hour % 12 == 0 ? 12 : hour % 12;
+  return '$h:${min.toString().padLeft(2, '0')} $period';
+}
+
+const _tabular = [FontFeature.tabularFigures()];
+
+/// The month's pay worked out once from the Setup values, so the overview
+/// and the payslip always show the same figures.
+class _Payslip {
+  final double basic;
+  final double overtime;
+  final double allowances;
+  final double gross;
+  final double processing;
+  final double epf;
+  final double etf;
+  final double otherDeductions;
+  final double deductions;
+  final double net;
+
+  factory _Payslip(OtnMonthStats stats, OtnSettings s) {
+    final basic = s.basicSalary;
+    final overtime = stats.otHours * s.overtimeRatePerHour;
+    final allowances = s.allowances.fold<double>(0, (t, a) => t + a.amount);
+    final epfBase = basic +
+        s.allowances
+            .where((a) => a.epfEligible)
+            .fold<double>(0, (t, a) => t + a.amount);
+    final epf = epfBase * (s.epfRate / 100);
+    final etf = epfBase * (s.etfRate / 100);
+    final other = s.deductions.fold<double>(0, (t, d) => t + d.amount);
+    final gross = basic + overtime + allowances;
+    final deductions = s.processing + epf + etf + other;
+    return _Payslip._(basic, overtime, allowances, gross, s.processing, epf,
+        etf, other, deductions, gross - deductions);
   }
 
-  Widget _buildMonthChips(bool isDark) {
+  const _Payslip._(
+      this.basic,
+      this.overtime,
+      this.allowances,
+      this.gross,
+      this.processing,
+      this.epf,
+      this.etf,
+      this.otherDeductions,
+      this.deductions,
+      this.net);
+}
+
+/// Flat card used across the tabs: surface fill and a hairline, no shadow.
+class _Card extends StatelessWidget {
+  final Widget child;
+  final EdgeInsets padding;
+  const _Card({
+    required this.child,
+    this.padding = const EdgeInsets.all(20),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: AppUi.cardDecoration(context),
+      child: child,
+    );
+  }
+}
+
+class _CardTitle extends StatelessWidget {
+  final String text;
+  final String? caption;
+  const _CardTitle(this.text, {this.caption});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(text,
+            style: GoogleFonts.inter(
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: AppUi.textPrimary(context))),
+        if (caption != null) ...[
+          const SizedBox(height: 2),
+          Text(caption!,
+              style: GoogleFonts.inter(
+                  fontSize: 13, color: AppUi.textSecondary(context))),
+        ],
+      ],
+    );
+  }
+}
+
+class _MonthChips extends StatelessWidget {
+  final List<DateTime> months;
+  final DateTime selected;
+  final ValueChanged<DateTime> onChanged;
+
+  const _MonthChips({
+    required this.months,
+    required this.selected,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return SizedBox(
-      height: 50,
+      height: 56,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
         scrollDirection: Axis.horizontal,
-        itemCount: _months.length,
+        reverse: true,
+        itemCount: months.length,
         separatorBuilder: (_, __) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
-          final m = _months[i];
-          final isActive = m.year == _month.year && m.month == _month.month;
-          return GestureDetector(
-            onTap: () => setState(() => _month = m),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeInOut,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
-              decoration: BoxDecoration(
-                color: isActive
-                    ? AppColors.primary
-                    : (isDark ? AppColors.darkSurface : Colors.white),
-                borderRadius: BorderRadius.circular(50),
-                border: Border.all(
-                  color: isActive
-                      ? AppColors.primary
-                      : (isDark ? AppColors.darkDivider : Colors.grey.shade300),
-                  width: 1.5,
-                ),
-                boxShadow: isActive
-                    ? [
-                        BoxShadow(
-                          color: AppColors.primary.withOpacity(0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : null,
-              ),
-              child: Text(
-                DateFormat("MMM ''yy").format(m),
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: isActive
-                      ? Colors.white
-                      : (isDark
-                          ? AppColors.darkTextSecondary
-                          : AppColors.textSecondary),
+          final m = months[months.length - 1 - i];
+          final on = m.year == selected.year && m.month == selected.month;
+          final label = m.year == DateTime.now().year
+              ? DateFormat('MMMM').format(m)
+              : DateFormat('MMM yyyy').format(m);
+          return Semantics(
+            button: true,
+            selected: on,
+            child: Material(
+              color: on ? AppUi.textPrimary(context) : AppUi.raised(context),
+              shape: const StadiumBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => onChanged(m),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: on ? FontWeight.w600 : FontWeight.w500,
+                        color: on
+                            ? AppUi.card(context)
+                            : AppUi.textSecondary(context),
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -299,839 +385,789 @@ class _OtnScreenState extends State<OtnScreen>
       ),
     );
   }
-
-  Widget _buildTabBar(bool isDark) {
-    final labels = ['Overview', 'Daily Log', 'Pay Preview', 'Setup'];
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: isDark ? AppColors.darkDivider : Colors.grey.shade200,
-            width: 1,
-          ),
-        ),
-      ),
-      child: Row(
-        children: List.generate(labels.length, (i) {
-          final isActive = _tabController.index == i;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () {
-                _tabController.animateTo(i);
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: isActive ? AppColors.primary : Colors.transparent,
-                      width: 2.5,
-                    ),
-                  ),
-                ),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    labels[i],
-                    maxLines: 1,
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: isActive
-                          ? AppColors.primary
-                          : (isDark
-                              ? AppColors.darkTextSecondary
-                              : AppColors.textSecondary),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-//  Dashboard Tab
-// ─────────────────────────────────────────────────────────────────────────────
+class _TabStrip extends StatelessWidget {
+  final List<String> labels;
+  final int index;
+  final ValueChanged<int> onTap;
 
-class _DashboardTab extends StatelessWidget {
-  final OtnMonthStats stats;
-  final DateTime month;
-  final void Function(DateTime) onTapToday;
-  final WorkLogEntry? todayEntry;
-
-  const _DashboardTab({
-    required this.stats,
-    required this.month,
-    required this.onTapToday,
-    required this.todayEntry,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final now = DateTime.now();
-    final isCurrentMonth = month.year == now.year && month.month == now.month;
-    final daysInMonth = DateUtils.getDaysInMonth(month.year, month.month);
-    final loggedDays =
-        stats.workedDays + stats.leaveDays + stats.noPayDays + stats.holidays;
-    final unlogged = daysInMonth - loggedDays;
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── 1. Hero Stats Card ──────────────────────────────────────────
-          _HeroStatsCard(
-            stats: stats,
-            month: month,
-            daysInMonth: daysInMonth,
-            loggedDays: loggedDays,
-            unlogged: unlogged,
-            isDark: isDark,
-          ),
-
-          const SizedBox(height: 12),
-
-          // ── 2. Today Card (only in current month) ──────────────────────
-          if (isCurrentMonth)
-            _TodayCard(
-              now: now,
-              todayEntry: todayEntry,
-              isDark: isDark,
-              onTap: () => onTapToday(now),
-            ),
-
-          if (isCurrentMonth) const SizedBox(height: 12),
-
-          // ── 3. Day Breakdown Card ───────────────────────────────────────
-          _DayBreakdownCard(
-            stats: stats,
-            isDark: isDark,
-          ),
-
-          const SizedBox(height: 12),
-
-          // ── 4. Hours Summary Card ───────────────────────────────────────
-          _HoursSummaryCard(
-            stats: stats,
-            isDark: isDark,
-          ),
-
-          const SizedBox(height: 12),
-
-          // ── 5. Daily Hours Bar Chart ────────────────────────────────────
-          if (stats.workedEntries.isNotEmpty)
-            _WorkedPopulationsCard(stats: stats, isDark: isDark),
-        ],
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Hero Stats Card
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _HeroStatsCard extends StatelessWidget {
-  final OtnMonthStats stats;
-  final DateTime month;
-  final int daysInMonth;
-  final int loggedDays;
-  final int unlogged;
-  final bool isDark;
-
-  const _HeroStatsCard({
-    required this.stats,
-    required this.month,
-    required this.daysInMonth,
-    required this.loggedDays,
-    required this.unlogged,
-    required this.isDark,
-  });
-
-  String _fmtHours(double h) => h == h.truncateToDouble()
-      ? '${h.toStringAsFixed(0)}h'
-      : '${h.toStringAsFixed(1)}h';
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            DateFormat('MMMM yyyy').format(month),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).textTheme.titleLarge?.color,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            '$loggedDays of $daysInMonth days logged · $unlogged unlogged',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: 12,
-              color: Theme.of(context).textTheme.bodySmall?.color,
-            ),
-          ),
-          const SizedBox(height: 16),
-          IntrinsicHeight(
-            child: Row(
-              children: [
-                Expanded(
-                  child: _BigStat(
-                    value: '${stats.workedDays}',
-                    label: 'Days worked',
-                    color: AppColors.primary,
-                    isDark: isDark,
-                  ),
-                ),
-                VerticalDivider(
-                  color: isDark ? AppColors.darkDivider : Colors.grey.shade200,
-                  thickness: 1,
-                  width: 40,
-                ),
-                Expanded(
-                  child: _BigStat(
-                    value: _fmtHours(stats.otHours),
-                    label: 'OT hours',
-                    color: AppColors.spending,
-                    isDark: isDark,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BigStat extends StatelessWidget {
-  final String value;
-  final String label;
-  final Color color;
-  final bool isDark;
-
-  const _BigStat({
-    required this.value,
-    required this.label,
-    required this.color,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            value,
-            maxLines: 1,
-            softWrap: false,
-            style: GoogleFonts.inter(
-              fontSize: 36,
-              fontWeight: FontWeight.w800,
-              color: Theme.of(context).textTheme.titleLarge?.color,
-              height: 1.1,
-            ),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            color: Theme.of(context).textTheme.bodySmall?.color,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Today Card
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _TodayCard extends StatelessWidget {
-  final DateTime now;
-  final WorkLogEntry? todayEntry;
-  final bool isDark;
-  final VoidCallback onTap;
-
-  const _TodayCard({
-    required this.now,
-    required this.todayEntry,
-    required this.isDark,
+  const _TabStrip({
+    required this.labels,
+    required this.index,
     required this.onTap,
   });
 
-  String _fmtTime(String? t) {
-    if (t == null || t.isEmpty) return '--:--';
-    final parts = t.split(':');
-    if (parts.length != 2) return t;
-    final hour = int.tryParse(parts[0]) ?? 0;
-    final min = int.tryParse(parts[1]) ?? 0;
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final h = hour % 12 == 0 ? 12 : hour % 12;
-    return '$h:${min.toString().padLeft(2, '0')} $period';
-  }
-
   @override
   Widget build(BuildContext context) {
-    final entry = todayEntry;
-    final weekday = DateFormat('EEE').format(now);
-    final day = now.day;
-    final hasEntry = entry != null;
-    final isWorked = hasEntry && entry.status == WorkStatus.worked;
-
-    final statusColor = hasEntry ? entry.status.color : AppColors.textHint;
-    final statusLabel = hasEntry ? entry.status.label : 'Not logged';
-
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurface : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isDark ? AppColors.darkDivider : Colors.grey.shade200,
-            width: 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.15 : 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            // Date chip
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? AppColors.darkSurface2
-                              : Colors.grey.shade100,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          'TODAY  $weekday $day',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Theme.of(context).textTheme.bodySmall?.color,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: statusColor.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: BoxDecoration(
-                                  color: statusColor,
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 4),
-                              Flexible(
-                                child: Text(
-                                  statusLabel,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.inter(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: statusColor,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      isWorked
-                          ? '${_fmtTime(entry.inTime)}  →  ${_fmtTime(entry.outTime)}'
-                          : '--:--  →  --:--',
-                      maxLines: 1,
-                      softWrap: false,
-                      style: GoogleFonts.inter(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).textTheme.titleLarge?.color,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                hasEntry ? 'Tap to edit' : 'Tap to log',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.primary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 2),
-            Icon(Icons.chevron_right_rounded,
-                color: AppColors.primary, size: 18),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Day Breakdown Card
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _DayBreakdownCard extends StatelessWidget {
-  final OtnMonthStats stats;
-  final bool isDark;
-
-  const _DayBreakdownCard({required this.stats, required this.isDark});
-
-  @override
-  Widget build(BuildContext context) {
-    final total =
-        stats.workedDays + stats.leaveDays + stats.noPayDays + stats.holidays;
-
-    final segments = [
-      _Segment(count: stats.workedDays, color: AppColors.primary),
-      _Segment(count: stats.leaveDays, color: AppColors.spending),
-      _Segment(count: stats.noPayDays, color: AppColors.expense),
-      _Segment(count: stats.holidays, color: AppColors.budget),
-    ];
-
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+      height: 48,
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        border: Border(bottom: BorderSide(color: AppUi.border(context))),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(
-            'Day breakdown',
-            style: GoogleFonts.inter(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).textTheme.titleLarge?.color,
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Segmented bar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(
-              height: 10,
-              child: total == 0
-                  ? Container(
-                      color:
-                          isDark ? AppColors.darkDivider : Colors.grey.shade200,
-                    )
-                  : Row(
-                      children: segments
-                          .where((s) => s.count > 0)
-                          .map((s) => Flexible(
-                                flex: s.count,
-                                child: Container(
-                                  color: s.color,
-                                ),
-                              ))
-                          .toList(),
+          for (var i = 0; i < labels.length; i++)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: i == index,
+                child: InkWell(
+                  onTap: () => onTap(i),
+                  child: Container(
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      border: Border(
+                        bottom: BorderSide(
+                          color: i == index
+                              ? AppColors.primary
+                              : Colors.transparent,
+                          width: 2,
+                        ),
+                      ),
                     ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        labels[i],
+                        maxLines: 1,
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          fontWeight:
+                              i == index ? FontWeight.w600 : FontWeight.w500,
+                          color: i == index
+                              ? AppUi.textPrimary(context)
+                              : AppUi.textSecondary(context),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-
-          const SizedBox(height: 16),
-
-          // Legend rows
-          Row(
-            children: [
-              Expanded(
-                child: _LegendItem(
-                  color: AppColors.primary,
-                  label: 'Worked',
-                  count: stats.workedDays,
-                ),
-              ),
-              Expanded(
-                child: _LegendItem(
-                  color: AppColors.spending,
-                  label: 'Leave',
-                  count: stats.leaveDays,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _LegendItem(
-                  color: AppColors.expense,
-                  label: 'No Pay',
-                  count: stats.noPayDays,
-                ),
-              ),
-              Expanded(
-                child: _LegendItem(
-                  color: AppColors.budget,
-                  label: 'Holiday',
-                  count: stats.holidays,
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );
   }
 }
 
-class _Segment {
-  final int count;
-  final Color color;
-  const _Segment({required this.count, required this.color});
-}
-
-class _LegendItem extends StatelessWidget {
+class _LegendDot extends StatelessWidget {
   final Color color;
   final String label;
   final int count;
+  final bool hollow;
 
-  const _LegendItem({
+  const _LegendDot({
     required this.color,
     required this.label,
     required this.count,
+    this.hollow = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           width: 10,
           height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          label,
-          style: GoogleFonts.inter(
-            fontSize: 13,
-            color: Theme.of(context).textTheme.bodyMedium?.color,
+          decoration: BoxDecoration(
+            color: hollow ? AppUi.raised(context) : color,
+            shape: BoxShape.circle,
+            border:
+                hollow ? Border.all(color: AppUi.textHint(context)) : null,
           ),
         ),
-        const Spacer(),
-        Text(
-          '$count',
-          style: GoogleFonts.inter(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: Theme.of(context).textTheme.titleLarge?.color,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-//  Hours Summary Card
-// ─────────────────────────────────────────────────────────────────────────────
-
-class _HoursSummaryCard extends StatelessWidget {
-  final OtnMonthStats stats;
-  final bool isDark;
-
-  const _HoursSummaryCard({required this.stats, required this.isDark});
-
-  String _fmtH(double h) =>
-      '${h == h.truncateToDouble() ? h.toStringAsFixed(0) : h.toStringAsFixed(1)}h';
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = [
-      _HourRow(label: 'Total worked hours', value: _fmtH(stats.totalHours)),
-      _HourRow(label: 'Total OT hours', value: _fmtH(stats.otHours)),
-      _HourRow(label: 'Avg per worked day', value: _fmtH(stats.averagePerDay)),
-      _HourRow(
-          label: 'Standard day',
-          value: '${stats.standardHoursPerDay}h',
-          isLast: true),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Hours',
+        const SizedBox(width: 6),
+        Text(label,
             style: GoogleFonts.inter(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).textTheme.titleLarge?.color,
-            ),
-          ),
-          const SizedBox(height: 12),
-          ...rows.map((r) => _HourRowWidget(row: r, isDark: isDark)),
-        ],
-      ),
+                fontSize: 13, color: AppUi.textSecondary(context))),
+        const SizedBox(width: 4),
+        Text('$count',
+            style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: AppUi.textPrimary(context),
+                fontFeatures: _tabular)),
+      ],
     );
   }
 }
 
-class _HourRow {
-  final String label;
-  final String value;
-  final bool isLast;
-  const _HourRow(
-      {required this.label, required this.value, this.isLast = false});
-}
-
-class _HourRowWidget extends StatelessWidget {
-  final _HourRow row;
-  final bool isDark;
-
-  const _HourRowWidget({required this.row, required this.isDark});
+/// The four day types with their counts, plus the days not logged yet.
+class _DayLegend extends StatelessWidget {
+  final OtnMonthStats stats;
+  final int unlogged;
+  const _DayLegend({required this.stats, required this.unlogged});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
+    return Wrap(
+      spacing: 16,
+      runSpacing: 8,
       children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  row.label,
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    color: Theme.of(context).textTheme.bodyMedium?.color,
-                  ),
-                ),
-              ),
-              Text(
-                row.value,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).textTheme.titleLarge?.color,
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (!row.isLast)
-          Divider(
-            height: 1,
-            color: isDark ? AppColors.darkDivider : Colors.grey.shade100,
-          ),
+        _LegendDot(
+            color: WorkStatus.worked.color,
+            label: 'Worked',
+            count: stats.workedDays),
+        _LegendDot(
+            color: WorkStatus.leave.color,
+            label: 'Leave',
+            count: stats.leaveDays),
+        _LegendDot(
+            color: WorkStatus.noPay.color,
+            label: 'No pay',
+            count: stats.noPayDays),
+        _LegendDot(
+            color: WorkStatus.holiday.color,
+            label: 'Holiday',
+            count: stats.holidays),
+        if (unlogged > 0)
+          _LegendDot(
+              color: Colors.transparent,
+              label: 'Not logged',
+              count: unlogged,
+              hollow: true),
       ],
     );
   }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Worked Populations Card (daily bar chart)
+//  Overview
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _WorkedPopulationsCard extends StatelessWidget {
+class _OverviewTab extends StatelessWidget {
   final OtnMonthStats stats;
-  final bool isDark;
+  final List<WorkLogEntry> entries;
+  final DateTime month;
+  final _Payslip pay;
+  final bool isCurrentMonth;
+  final Future<void> Function(DateTime, WorkLogEntry?) onOpenDay;
 
-  const _WorkedPopulationsCard({
+  const _OverviewTab({
     required this.stats,
-    required this.isDark,
+    required this.entries,
+    required this.month,
+    required this.pay,
+    required this.isCurrentMonth,
+    required this.onOpenDay,
   });
 
   @override
   Widget build(BuildContext context) {
-    final worked = stats.workedEntries;
-    if (worked.isEmpty) return const SizedBox.shrink();
+    final now = DateTime.now();
+    final daysInMonth = DateUtils.getDaysInMonth(month.year, month.month);
+    final byDay = {for (final e in entries) e.day: e};
+    final logged =
+        stats.workedDays + stats.leaveDays + stats.noPayDays + stats.holidays;
+    // Only days up to today can be missing.
+    final lastDay = isCurrentMonth ? now.day : daysInMonth;
+    final future = DateTime(month.year, month.month).isAfter(now);
+    final unlogged = future
+        ? 0
+        : List.generate(lastDay, (i) => i + 1)
+            .where((d) => !byDay.containsKey(d))
+            .length;
 
-    double max = 0;
-    for (final e in worked) {
-      if (e.hours > max) max = e.hours;
-    }
-    if (max <= 0) max = 1;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+      children: [
+        _SummaryCard(
+          stats: stats,
+          month: month,
+          logged: logged,
+          daysInMonth: daysInMonth,
+          pay: pay,
+        ),
+        if (isCurrentMonth) ...[
+          const SizedBox(height: 12),
+          _TodayCard(
+            now: now,
+            entry: byDay[now.day],
+            onTap: () => onOpenDay(now, byDay[now.day]),
           ),
         ],
-      ),
+        const SizedBox(height: 12),
+        _Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _CardTitle('Days', caption: 'Tap a day to log or edit it'),
+              const SizedBox(height: 16),
+              _MonthCalendar(
+                month: month,
+                byDay: byDay,
+                onTapDay: onOpenDay,
+              ),
+              const SizedBox(height: 16),
+              _DayLegend(stats: stats, unlogged: unlogged),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _HoursCard(stats: stats),
+        if (stats.workedEntries.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          _Card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _CardTitle('Daily hours',
+                    caption: 'Above the line is overtime, past a '
+                        '${stats.standardHoursPerDay}h day'),
+                const SizedBox(height: 16),
+                _DailyHoursChart(
+                  daysInMonth: daysInMonth,
+                  entries: stats.workedEntries,
+                  standard: stats.standardHoursPerDay.toDouble(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _SummaryCard extends StatelessWidget {
+  final OtnMonthStats stats;
+  final DateTime month;
+  final int logged;
+  final int daysInMonth;
+  final _Payslip pay;
+
+  const _SummaryCard({
+    required this.stats,
+    required this.month,
+    required this.logged,
+    required this.daysInMonth,
+    required this.pay,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final symbol = context.watch<SettingsProvider>().currencySymbol;
+    return _Card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Daily Hours',
-            style: GoogleFonts.inter(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context).textTheme.titleLarge?.color),
-          ),
-          const SizedBox(height: 14),
-          for (final e in worked)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 42,
-                    child: Text(
-                      'D${e.day}',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).textTheme.titleLarge?.color,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(6),
-                      child: LinearProgressIndicator(
-                        value: (e.hours / max).clamp(0.0, 1.0),
-                        minHeight: 7,
-                        backgroundColor: isDark
-                            ? AppColors.darkDivider
-                            : AppColors.primary.withOpacity(0.08),
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          e.hours > stats.standardHoursPerDay
-                              ? AppColors.spending
-                              : AppColors.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  SizedBox(
-                    width: 48,
-                    child: Text(
-                      '${e.hours.toStringAsFixed(1)}h',
-                      textAlign: TextAlign.right,
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).textTheme.titleLarge?.color,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+          _CardTitle(DateFormat('MMMM yyyy').format(month),
+              caption: '$logged of $daysInMonth days logged'),
+          const SizedBox(height: 20),
+          IntrinsicHeight(
+            child: Row(
+              children: [
+                Expanded(
+                  child: _Figure(
+                      value: '${stats.workedDays}', label: 'Days worked'),
+                ),
+                VerticalDivider(
+                    width: 32, thickness: 1, color: AppUi.border(context)),
+                Expanded(
+                  child: _Figure(
+                      value: _hours(stats.otHours), label: 'Overtime'),
+                ),
+              ],
             ),
+          ),
+          if (pay.net > 0) ...[
+            const SizedBox(height: 20),
+            Divider(height: 1, thickness: 1, color: AppUi.border(context)),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Estimated take-home pay',
+                      style: GoogleFonts.inter(
+                          fontSize: 15, color: AppUi.textSecondary(context))),
+                ),
+                Text(
+                  CurrencyFormatter.format(pay.net, symbol: symbol),
+                  style: GoogleFonts.inter(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: AppUi.textPrimary(context),
+                    fontFeatures: _tabular,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
+class _Figure extends StatelessWidget {
+  final String value;
+  final String label;
+  const _Figure({required this.value, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            value,
+            maxLines: 1,
+            style: GoogleFonts.inter(
+              fontSize: 40,
+              fontWeight: FontWeight.w600,
+              height: 1.1,
+              color: AppUi.textPrimary(context),
+              fontFeatures: _tabular,
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(label,
+            style: GoogleFonts.inter(
+                fontSize: 14, color: AppUi.textSecondary(context))),
+      ],
+    );
+  }
+}
+
+class _TodayCard extends StatelessWidget {
+  final DateTime now;
+  final WorkLogEntry? entry;
+  final VoidCallback onTap;
+
+  const _TodayCard({
+    required this.now,
+    required this.entry,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final e = entry;
+    final String main;
+    if (e == null) {
+      main = 'Not logged yet';
+    } else if (e.status == WorkStatus.worked) {
+      main = '${_clock(e.inTime)} – ${_clock(e.outTime)}';
+    } else {
+      main = e.status.label;
+    }
+
+    return Semantics(
+      button: true,
+      label: 'Today, $main. ${e == null ? 'Log today' : 'Edit today'}',
+      excludeSemantics: true,
+      child: Material(
+        color: AppUi.card(context),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppColors.cardRadius),
+          side: BorderSide(color: AppUi.border(context)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 16, 16, 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Today, ${DateFormat('EEE d MMM').format(now)}',
+                          style: GoogleFonts.inter(
+                              fontSize: 13,
+                              color: AppUi.textSecondary(context))),
+                      const SizedBox(height: 4),
+                      Text(
+                        main,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w600,
+                          color: e == null
+                              ? AppUi.textSecondary(context)
+                              : AppUi.textPrimary(context),
+                          fontFeatures: _tabular,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (e != null && e.status == WorkStatus.worked)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 12),
+                    child: Text(_hours(e.hours),
+                        style: GoogleFonts.inter(
+                            fontSize: 15,
+                            color: AppUi.textSecondary(context),
+                            fontFeatures: _tabular)),
+                  ),
+                const SizedBox(width: 8),
+                Text(e == null ? 'Log' : 'Edit',
+                    style: GoogleFonts.inter(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppUi.textPrimary(context))),
+                Icon(Icons.chevron_right_rounded,
+                    color: AppUi.textSecondary(context)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The month as a timesheet grid, Monday first. Logged days are filled with
+/// their day type's colour; today has an outline.
+class _MonthCalendar extends StatelessWidget {
+  final DateTime month;
+  final Map<int, WorkLogEntry> byDay;
+  final Future<void> Function(DateTime, WorkLogEntry?) onTapDay;
+
+  const _MonthCalendar({
+    required this.month,
+    required this.byDay,
+    required this.onTapDay,
+  });
+
+  static const _gap = 4.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final days = DateUtils.getDaysInMonth(month.year, month.month);
+    final lead = DateTime(month.year, month.month, 1).weekday - 1;
+    final cells = lead + days;
+    final rows = (cells / 7).ceil();
+    final dark = AppUi.isDark(context);
+
+    Widget cell(int day) {
+      final date = DateTime(month.year, month.month, day);
+      final e = byDay[day];
+      final isFuture = date.isAfter(today);
+      final isToday = date == today;
+      final Color fill;
+      if (e != null) {
+        fill = e.status.color.withValues(alpha: dark ? 0.34 : 0.24);
+      } else if (isFuture) {
+        fill = Colors.transparent;
+      } else {
+        fill = AppUi.raised(context);
+      }
+      final label = e == null
+          ? (isFuture ? 'not logged' : 'not logged, tap to log')
+          : (e.status == WorkStatus.worked
+              ? 'worked ${_hours(e.hours)}'
+              : e.status.label);
+
+      return Semantics(
+        button: !isFuture,
+        label: '${DateFormat('EEEE d MMMM').format(date)}, $label',
+        excludeSemantics: true,
+        child: Material(
+          color: fill,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(8),
+            side: isToday
+                ? BorderSide(color: AppUi.textPrimary(context), width: 1.5)
+                : BorderSide.none,
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: isFuture ? null : () => onTapDay(date, e),
+            child: Center(
+              child: Text(
+                '$day',
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: isToday ? FontWeight.w600 : FontWeight.w500,
+                  color: isFuture
+                      ? AppUi.textHint(context)
+                      : AppUi.textPrimary(context),
+                  fontFeatures: _tabular,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return LayoutBuilder(builder: (context, c) {
+      final size = (c.maxWidth - _gap * 6) / 7;
+      final height = math.min(size, 44.0);
+      return Column(
+        children: [
+          Row(
+            children: [
+              for (var i = 0; i < 7; i++) ...[
+                if (i > 0) const SizedBox(width: _gap),
+                SizedBox(
+                  width: size,
+                  child: ExcludeSemantics(
+                    child: Text(
+                      const ['M', 'T', 'W', 'T', 'F', 'S', 'S'][i],
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                          fontSize: 12, color: AppUi.textHint(context)),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (var r = 0; r < rows; r++) ...[
+            if (r > 0) const SizedBox(height: _gap),
+            Row(
+              children: [
+                for (var col = 0; col < 7; col++) ...[
+                  if (col > 0) const SizedBox(width: _gap),
+                  SizedBox(
+                    width: size,
+                    height: height,
+                    child: () {
+                      final day = r * 7 + col - lead + 1;
+                      if (day < 1 || day > days) return const SizedBox();
+                      return cell(day);
+                    }(),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ],
+      );
+    });
+  }
+}
+
+class _HoursCard extends StatelessWidget {
+  final OtnMonthStats stats;
+  const _HoursCard({required this.stats});
+
+  @override
+  Widget build(BuildContext context) {
+    final rows = [
+      ('Total worked', _hours(stats.totalHours)),
+      ('Overtime', _hours(stats.otHours)),
+      ('Average per worked day', _hours(stats.averagePerDay)),
+      ('Standard day', '${stats.standardHoursPerDay}h'),
+    ];
+    return _Card(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _CardTitle('Hours'),
+          const SizedBox(height: 8),
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0)
+              Divider(height: 1, thickness: 1, color: AppUi.border(context)),
+            _LineRow(label: rows[i].$1, value: rows[i].$2),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Label on the left, figure on the right, on one ruled line.
+class _LineRow extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool strong;
+
+  const _LineRow({
+    required this.label,
+    required this.value,
+    this.strong = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 15,
+                fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+                color: strong
+                    ? AppUi.textPrimary(context)
+                    : AppUi.textSecondary(context),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Text(
+            value,
+            style: GoogleFonts.inter(
+              fontSize: 15,
+              fontWeight: strong ? FontWeight.w600 : FontWeight.w500,
+              color: AppUi.textPrimary(context),
+              fontFeatures: _tabular,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One column per day of the month. The part of a day above the standard
+/// day is overtime and takes the accent; the rest stays neutral.
+class _DailyHoursChart extends StatelessWidget {
+  final int daysInMonth;
+  final List<WorkLogEntry> entries;
+  final double standard;
+
+  const _DailyHoursChart({
+    required this.daysInMonth,
+    required this.entries,
+    required this.standard,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final otDays = entries.where((e) => e.hours > standard).length;
+    final longest = entries.fold<double>(0, (m, e) => math.max(m, e.hours));
+    return Semantics(
+      label: '${entries.length} worked days. Overtime on $otDays of them. '
+          'Longest day ${_hours(longest)}.',
+      excludeSemantics: true,
+      child: SizedBox(
+        height: 148,
+        width: double.infinity,
+        child: CustomPaint(
+          painter: _DailyHoursPainter(
+            daysInMonth: daysInMonth,
+            hoursByDay: {for (final e in entries) e.day: e.hours},
+            standard: standard,
+            base: AppUi.textHint(context).withValues(alpha: 0.45),
+            accent: AppColors.primary,
+            line: AppUi.textSecondary(context),
+            label: GoogleFonts.inter(
+                fontSize: 11,
+                color: AppUi.textSecondary(context),
+                fontFeatures: _tabular),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DailyHoursPainter extends CustomPainter {
+  final int daysInMonth;
+  final Map<int, double> hoursByDay;
+  final double standard;
+  final Color base;
+  final Color accent;
+  final Color line;
+  final TextStyle label;
+
+  _DailyHoursPainter({
+    required this.daysInMonth,
+    required this.hoursByDay,
+    required this.standard,
+    required this.base,
+    required this.accent,
+    required this.line,
+    required this.label,
+  });
+
+  TextPainter _text(String s) =>
+      TextPainter(
+        text: TextSpan(text: s, style: label),
+        textDirection: ui.TextDirection.ltr,
+      )..layout();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const axis = 20.0; // room for the day numbers under the columns
+    final chartH = size.height - axis;
+    final top = hoursByDay.values.fold<double>(standard, math.max) + 1;
+    double y(double h) => chartH - (h / top) * chartH;
+
+    final slot = size.width / daysInMonth;
+    final barW = math.max(2.0, slot * 0.6);
+
+    for (final MapEntry(key: day, value: h) in hoursByDay.entries) {
+      if (h <= 0) continue;
+      final x = (day - 1) * slot + (slot - barW) / 2;
+      final normal = math.min(h, standard);
+      final r = Radius.circular(math.min(2.0, barW / 2));
+      canvas.drawRRect(
+        RRect.fromRectAndCorners(
+          Rect.fromLTRB(x, y(normal), x + barW, chartH),
+          topLeft: h > standard ? Radius.zero : r,
+          topRight: h > standard ? Radius.zero : r,
+        ),
+        Paint()..color = base,
+      );
+      if (h > standard) {
+        canvas.drawRRect(
+          RRect.fromRectAndCorners(
+            Rect.fromLTRB(x, y(h), x + barW, y(standard)),
+            topLeft: r,
+            topRight: r,
+          ),
+          Paint()..color = accent,
+        );
+      }
+    }
+
+    // Standard-day line, dashed, with its value at the right.
+    final ly = y(standard);
+    final dash = Paint()
+      ..color = line.withValues(alpha: 0.6)
+      ..strokeWidth = 1;
+    final tag = _text('${standard.toStringAsFixed(0)}h');
+    final end = size.width - tag.width - 6;
+    for (var x = 0.0; x < end; x += 6) {
+      canvas.drawLine(Offset(x, ly), Offset(math.min(x + 3, end), ly), dash);
+    }
+    tag.paint(canvas, Offset(size.width - tag.width, ly - tag.height / 2));
+
+    // Baseline and day numbers.
+    canvas.drawLine(Offset(0, chartH), Offset(size.width, chartH),
+        Paint()..color = line.withValues(alpha: 0.25));
+    for (final d in [1, 8, 15, 22, 29]) {
+      if (d > daysInMonth) continue;
+      final t = _text('$d');
+      final cx = (d - 1) * slot + slot / 2;
+      t.paint(canvas, Offset(cx - t.width / 2, chartH + 6));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DailyHoursPainter old) =>
+      old.hoursByDay != hoursByDay ||
+      old.standard != standard ||
+      old.daysInMonth != daysInMonth ||
+      old.base != base ||
+      old.accent != accent;
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
-//  Daily Log Tab
+//  Daily Log
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _DailyLogTab extends StatelessWidget {
@@ -1139,7 +1175,7 @@ class _DailyLogTab extends StatelessWidget {
   final List<WorkLogEntry> entries;
   final DateTime month;
   final void Function(WorkLogEntry) onEdit;
-  final void Function(WorkLogEntry) onDelete;
+  final Future<void> Function(WorkLogEntry) onDelete;
 
   const _DailyLogTab({
     required this.stats,
@@ -1151,113 +1187,112 @@ class _DailyLogTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     if (entries.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.event_note_rounded,
-                size: 56,
-                color: isDark
-                    ? AppColors.darkTextHint
-                    : AppColors.primary.withOpacity(0.3)),
-            const SizedBox(height: 16),
-            Text(
-              'No entries for this month',
-              style: GoogleFonts.inter(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).textTheme.titleLarge?.color),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Tap "+" to log your work days.',
-              style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: Theme.of(context).textTheme.bodySmall?.color),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.event_note_rounded,
+                  size: 40, color: AppUi.textHint(context)),
+              const SizedBox(height: 16),
+              Text(
+                'No days logged in ${DateFormat('MMMM').format(month)}',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w600,
+                    color: AppUi.textPrimary(context)),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Tap + to log a work day, leave or holiday',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                    fontSize: 15, color: AppUi.textSecondary(context)),
+              ),
+            ],
+          ),
         ),
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-      itemCount: entries.length + 1,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
-      itemBuilder: (_, i) {
-        if (i == 0) {
-          return _LogSummaryHeader(
-            workedDays: stats.workedDays,
-            totalDays: entries.length,
-            isDark: isDark,
-          );
-        }
-        final e = entries[i - 1];
-        return _LogRow(
-          entry: e,
-          isDark: isDark,
-          onEdit: () => onEdit(e),
-          onDelete: () => onDelete(e),
-        );
-      },
+    final daysInMonth = DateUtils.getDaysInMonth(month.year, month.month);
+    final byDay = {for (final e in entries) e.day: e};
+    final sorted = [...entries]..sort((a, b) => b.day.compareTo(a.day));
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+      children: [
+        _Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _CardTitle(
+                '${stats.workedDays} days worked',
+                caption: '${entries.length} of $daysInMonth days logged',
+              ),
+              const SizedBox(height: 16),
+              _MonthStrip(daysInMonth: daysInMonth, byDay: byDay),
+            ],
+          ),
+        ),
+        const FormHintText('Tap a day to edit it, or swipe it left to delete',
+            padding: EdgeInsets.fromLTRB(4, 16, 4, 8)),
+        Container(
+          decoration: AppUi.cardDecoration(context),
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < sorted.length; i++) ...[
+                if (i > 0)
+                  Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: 76,
+                      color: AppUi.border(context)),
+                _LogRow(
+                  entry: sorted[i],
+                  standard: stats.standardHoursPerDay.toDouble(),
+                  onEdit: () => onEdit(sorted[i]),
+                  onDelete: () => onDelete(sorted[i]),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
-class _LogSummaryHeader extends StatelessWidget {
-  final int workedDays;
-  final int totalDays;
-  final bool isDark;
-
-  const _LogSummaryHeader({
-    required this.workedDays,
-    required this.totalDays,
-    required this.isDark,
-  });
+/// The whole month as one row of thin cells, coloured by day type.
+class _MonthStrip extends StatelessWidget {
+  final int daysInMonth;
+  final Map<int, WorkLogEntry> byDay;
+  const _MonthStrip({required this.daysInMonth, required this.byDay});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGradient,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.2),
-              shape: BoxShape.circle,
-            ),
-            child:
-                const Icon(Icons.work_rounded, color: Colors.white, size: 24),
-          ),
-          const SizedBox(width: 14),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '$workedDays',
-                style: GoogleFonts.inter(
-                  color: Colors.white,
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              Text(
-                'days worked of $totalDays logged',
-                style: GoogleFonts.inter(
-                  color: Colors.white.withOpacity(0.85),
-                  fontSize: 12,
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 24,
+        child: Row(
+          children: [
+            for (var d = 1; d <= daysInMonth; d++) ...[
+              if (d > 1) const SizedBox(width: 2),
+              Expanded(
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: byDay[d]?.status.color ?? AppUi.raised(context),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
             ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1265,134 +1300,120 @@ class _LogSummaryHeader extends StatelessWidget {
 
 class _LogRow extends StatelessWidget {
   final WorkLogEntry entry;
-  final bool isDark;
+  final double standard;
   final VoidCallback onEdit;
-  final VoidCallback onDelete;
+  final Future<void> Function() onDelete;
 
   const _LogRow({
     required this.entry,
-    required this.isDark,
+    required this.standard,
     required this.onEdit,
     required this.onDelete,
   });
 
   @override
   Widget build(BuildContext context) {
-    final status = entry.status;
-    final isWorked = status == WorkStatus.worked;
-    final weekday = DateFormat('EEE').format(entry.date);
+    final e = entry;
+    final date = DateTime(e.year, e.month, e.day);
+    final worked = e.status == WorkStatus.worked;
+    final ot = worked ? e.hours - standard : 0.0;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.15 : 0.04),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
+    return Dismissible(
+      key: ValueKey(e.id),
+      direction: DismissDirection.endToStart,
+      confirmDismiss: (_) async {
+        await onDelete();
+        return false;
+      },
+      background: Container(
+        color: AppUi.errorText(context),
+        alignment: Alignment.centerRight,
+        padding: const EdgeInsets.only(right: 24),
+        child: const Icon(Icons.delete_outline_rounded, color: Colors.white),
       ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
+      child: Semantics(
+        button: true,
+        label: '${DateFormat('EEEE d MMMM').format(date)}, ${e.status.label}'
+            '${worked ? ', ${_hours(e.hours)}' : ''}. Edit',
+        excludeSemantics: true,
         child: InkWell(
           onTap: onEdit,
-          borderRadius: BorderRadius.circular(16),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(16, 12, 20, 12),
             child: Row(
               children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: status.color.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                SizedBox(
+                  width: 44,
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        '${entry.day}',
-                        style: GoogleFonts.inter(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: status.color,
-                        ),
-                      ),
-                      Text(
-                        weekday,
-                        style: GoogleFonts.inter(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w600,
-                          color: status.color,
-                        ),
-                      ),
+                      Text('${e.day}',
+                          style: GoogleFonts.inter(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              height: 1.1,
+                              color: AppUi.textPrimary(context),
+                              fontFeatures: _tabular)),
+                      Text(DateFormat('EEE').format(date),
+                          style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: AppUi.textSecondary(context))),
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        status.label,
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: Theme.of(context).textTheme.titleLarge?.color,
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                                color: e.status.color, shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(e.status.label,
+                              style: GoogleFonts.inter(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w500,
+                                  color: AppUi.textPrimary(context))),
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        isWorked
-                            ? '${_fmtTime(entry.inTime)} – ${_fmtTime(entry.outTime)} · ${_fmtHours(entry.hours)}h'
+                        worked
+                            ? '${_clock(e.inTime)} – ${_clock(e.outTime)}'
                             : 'No working hours',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
-                          fontSize: 12,
-                          color: Theme.of(context).textTheme.bodySmall?.color,
-                        ),
+                            fontSize: 13,
+                            color: AppUi.textSecondary(context),
+                            fontFeatures: _tabular),
                       ),
                     ],
                   ),
                 ),
-                PopupMenuButton<String>(
-                  icon: Icon(Icons.more_vert_rounded,
-                      color: Theme.of(context).textTheme.bodySmall?.color,
-                      size: 20),
-                  color: isDark ? AppColors.darkSurface2 : Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                  onSelected: (v) {
-                    if (v == 'edit') onEdit();
-                    if (v == 'delete') onDelete();
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'edit',
-                      child: Row(children: [
-                        Icon(Icons.edit_rounded,
-                            size: 16, color: AppColors.primary),
-                        const SizedBox(width: 8),
-                        Text('Edit', style: GoogleFonts.inter(fontSize: 13)),
-                      ]),
-                    ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Row(children: [
-                        Icon(Icons.delete_outline_rounded,
-                            size: 16, color: AppColors.expense),
-                        const SizedBox(width: 8),
-                        Text('Delete',
+                if (worked)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(_hours(e.hours),
+                          style: GoogleFonts.inter(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: AppUi.textPrimary(context),
+                              fontFeatures: _tabular)),
+                      if (ot > 0)
+                        Text('${_hours(ot)} OT',
                             style: GoogleFonts.inter(
-                                fontSize: 13, color: AppColors.expense)),
-                      ]),
-                    ),
-                  ],
-                ),
+                                fontSize: 13,
+                                color: AppUi.textSecondary(context),
+                                fontFeatures: _tabular)),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -1400,362 +1421,145 @@ class _LogRow extends StatelessWidget {
       ),
     );
   }
-
-  String _fmtTime(String? t) {
-    if (t == null) return '–';
-    final parts = t.split(':');
-    if (parts.length != 2) return t;
-    final hour = int.tryParse(parts[0]) ?? 0;
-    final min = int.tryParse(parts[1]) ?? 0;
-    final period = hour >= 12 ? 'PM' : 'AM';
-    final h = hour % 12 == 0 ? 12 : hour % 12;
-    return '$h:${min.toString().padLeft(2, '0')} $period';
-  }
-
-  String _fmtHours(double h) =>
-      h == h.truncateToDouble() ? h.toStringAsFixed(0) : h.toStringAsFixed(1);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-//  Pay Preview Tab
+//  Payslip
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _PayPreviewTab extends StatelessWidget {
+class _PayslipTab extends StatelessWidget {
   final OtnMonthStats stats;
   final OtnSettings settings;
   final DateTime month;
+  final _Payslip pay;
 
-  const _PayPreviewTab({
+  const _PayslipTab({
     required this.stats,
     required this.settings,
     required this.month,
+    required this.pay,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
     final symbol = context.watch<SettingsProvider>().currencySymbol;
+    String money(double v) => CurrencyFormatter.format(v, symbol: symbol);
+    final rate = settings.overtimeRatePerHour;
 
-    final basic = settings.basicSalary;
-    final ot = stats.otHours * settings.overtimeRatePerHour;
-
-    // Sum all allowances
-    final totalAllowances =
-        settings.allowances.fold<double>(0, (sum, a) => sum + a.amount);
-
-    // EPF base = basic + EPF-eligible allowances
-    final epfBase = basic +
-        settings.allowances
-            .where((a) => a.epfEligible)
-            .fold<double>(0, (sum, a) => sum + a.amount);
-
-    final gross = basic + ot + totalAllowances;
-    final processing = settings.processing;
-    final ebf1 = epfBase * (settings.epfRate / 100);
-    final etf = epfBase * (settings.etfRate / 100);
-    // Sum custom deductions
-    final customDeductionsTotal =
-        settings.deductions.fold<double>(0, (sum, d) => sum + d.amount);
-    final totalDeductions = processing + ebf1 + etf + customDeductionsTotal;
-    final netPay = gross - totalDeductions;
-
-    // Build allowance earning rows
-    final allowanceRows = settings.allowances
-        .map((a) => _Row(
-              '${a.name}${a.epfEligible ? ' (EPF)' : ''}',
-              a.amount,
-              symbol,
-              color: Theme.of(context).textTheme.titleLarge?.color,
-            ))
-        .toList();
-
-    // Build custom deduction rows
-    final customDeductionRows = settings.deductions
-        .map((d) => _Row(d.name, d.amount, symbol, color: AppColors.expense))
-        .toList();
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 100),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Net Pay hero card
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGradient,
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(Icons.account_balance_wallet_rounded,
-                          color: Colors.white, size: 20),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Net Pay',
-                      style: GoogleFonts.inter(
-                        color: Colors.white.withOpacity(0.9),
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    CurrencyFormatter.format(netPay, symbol: symbol),
-                    maxLines: 1,
-                    softWrap: false,
-                    style: GoogleFonts.inter(
-                      color: Colors.white,
-                      fontSize: 32,
-                      fontWeight: FontWeight.w800,
-                      height: 1.1,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  DateFormat('MMMM yyyy').format(month),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+      children: [
+        _Card(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Take-home pay',
                   style: GoogleFonts.inter(
-                    color: Colors.white.withOpacity(0.8),
-                    fontSize: 12,
+                      fontSize: 15, color: AppUi.textSecondary(context))),
+              const SizedBox(height: 4),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  money(pay.net),
+                  maxLines: 1,
+                  style: GoogleFonts.inter(
+                    fontSize: 36,
+                    fontWeight: FontWeight.w600,
+                    height: 1.15,
+                    color: AppUi.textPrimary(context),
+                    fontFeatures: _tabular,
                   ),
                 ),
-                const SizedBox(height: 12),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.2),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '${stats.workedDays} worked days  ·  ${_fmtHours(stats.otHours)}h OT',
-                    style: GoogleFonts.inter(
-                      color: Colors.white.withOpacity(0.9),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                '${DateFormat('MMMM yyyy').format(month)} · '
+                '${stats.workedDays} days worked · '
+                '${_hours(stats.otHours)} overtime',
+                style: GoogleFonts.inter(
+                    fontSize: 13, color: AppUi.textSecondary(context)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        _PayCard(
+          title: 'Earnings',
+          lines: [
+            ('Basic salary', pay.basic),
+            (
+              'Overtime, ${_hours(stats.otHours)} at ${money(rate)} an hour',
+              pay.overtime
             ),
+            for (final a in settings.allowances)
+              ('${a.name}${a.epfEligible ? ' (EPF)' : ''}', a.amount),
+          ],
+          totalLabel: 'Gross pay',
+          total: pay.gross,
+          money: money,
+        ),
+        const SizedBox(height: 12),
+        _PayCard(
+          title: 'Deductions',
+          lines: [
+            if (pay.processing > 0) ('Processing', pay.processing),
+            ('EPF, ${settings.epfRate.toStringAsFixed(0)}% of base', pay.epf),
+            ('ETF, ${settings.etfRate.toStringAsFixed(0)}% of base', pay.etf),
+            for (final d in settings.deductions) (d.name, d.amount),
+          ],
+          totalLabel: 'Total deductions',
+          total: pay.deductions,
+          money: money,
+        ),
+        const SizedBox(height: 12),
+        _Card(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+          child: _LineRow(
+            label: 'Take-home pay',
+            value: money(pay.net),
+            strong: true,
           ),
-
-          const SizedBox(height: 16),
-
-          // Earnings
-          _SectionCard(
-            isDark: isDark,
-            title: 'Earnings',
-            rows: [
-              _Row('Basic Salary', basic, symbol,
-                  color: Theme.of(context).textTheme.titleLarge?.color),
-              _Row('Overtime (${_fmtHours(stats.otHours)}h × rate)', ot, symbol,
-                  color: AppColors.primary),
-              ...allowanceRows,
-            ],
-            total: gross,
-            totalLabel: 'Gross Pay',
-            totalColor: AppColors.primary,
-            symbol: symbol,
-          ),
-
-          const SizedBox(height: 12),
-
-          // Deductions
-          _SectionCard(
-            isDark: isDark,
-            title: 'Deductions',
-            rows: [
-              if (processing > 0)
-                _Row('Processing', processing, symbol,
-                    color: AppColors.expense),
-              _Row(
-                'EPF (${settings.epfRate.toStringAsFixed(0)}% of base)',
-                ebf1,
-                symbol,
-                color: AppColors.expense,
-              ),
-              _Row(
-                'ETF (${settings.etfRate.toStringAsFixed(0)}% of base)',
-                etf,
-                symbol,
-                color: AppColors.expense,
-              ),
-              ...customDeductionRows,
-            ],
-            total: totalDeductions,
-            totalLabel: 'Total Deductions',
-            totalColor: AppColors.expense,
-            symbol: symbol,
-          ),
-        ],
-      ),
+        ),
+        const FormHintText(
+          'Worked out from the salary, rates and allowances in Setup. '
+          'Your real payslip may differ.',
+          padding: EdgeInsets.fromLTRB(4, 12, 4, 0),
+        ),
+      ],
     );
   }
-
-  String _fmtHours(double h) =>
-      h == h.truncateToDouble() ? h.toStringAsFixed(0) : h.toStringAsFixed(1);
 }
 
-class _SectionCard extends StatelessWidget {
-  final bool isDark;
+class _PayCard extends StatelessWidget {
   final String title;
-  final List<_Row> rows;
-  final double total;
+  final List<(String, double)> lines;
   final String totalLabel;
-  final Color? totalColor;
-  final String symbol;
+  final double total;
+  final String Function(double) money;
 
-  const _SectionCard({
-    required this.isDark,
+  const _PayCard({
     required this.title,
-    required this.rows,
-    required this.total,
+    required this.lines,
     required this.totalLabel,
-    this.totalColor,
-    required this.symbol,
+    required this.total,
+    required this.money,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.05),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return _Card(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 4,
-                height: 16,
-                decoration: BoxDecoration(
-                  color: totalColor ?? AppColors.primary,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).textTheme.titleLarge?.color),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          for (final r in rows)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      r.label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                          fontSize: 13,
-                          color: Theme.of(context).textTheme.bodyMedium?.color),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        CurrencyFormatter.format(r.amount, symbol: symbol),
-                        maxLines: 1,
-                        softWrap: false,
-                        style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: r.color),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          Divider(
-              height: 20,
-              color: isDark ? AppColors.darkDivider : Colors.grey.shade100),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  totalLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).textTheme.titleLarge?.color),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    CurrencyFormatter.format(total, symbol: symbol),
-                    maxLines: 1,
-                    softWrap: false,
-                    style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: totalColor ?? AppColors.primary),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          _CardTitle(title),
+          const SizedBox(height: 4),
+          for (final l in lines) _LineRow(label: l.$1, value: money(l.$2)),
+          Divider(height: 1, thickness: 1, color: AppUi.border(context)),
+          _LineRow(label: totalLabel, value: money(total), strong: true),
         ],
       ),
     );
   }
-}
-
-class _Row {
-  final String label;
-  final double amount;
-  final String symbol;
-  final Color? color;
-
-  const _Row(this.label, this.amount, this.symbol, {this.color});
 }

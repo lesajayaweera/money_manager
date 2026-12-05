@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -12,8 +13,13 @@ import '../providers/salary_plan_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../widgets/form_rows.dart';
 import '../widgets/ui_kit.dart';
+import 'onboarding_screen.dart';
 
+/// App-wide choices: appearance, currency, the welcome tour, deleting data
+/// and the app version. Quiet on purpose; the only colour is the theme
+/// colour the user picked.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -21,259 +27,188 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
+/// Kept in step with `version:` in pubspec.yaml.
+const _appVersion = '1.0.0';
+
+class _Currency {
+  final String symbol;
+  final String code;
+  final String name;
+  const _Currency(this.symbol, this.code, this.name);
+}
+
 class _SettingsScreenState extends State<SettingsScreen>
     with AutomaticKeepAliveClientMixin {
   @override
   bool get wantKeepAlive => true;
 
-  // Currencies
-  static const List<Map<String, String>> _currencies = [
-    {'symbol': 'Rs.', 'name': 'LKR (Rs.)'},
-    {'symbol': '₹', 'name': 'INR (₹)'},
-    {'symbol': '\$', 'name': 'USD (\$)'},
-    {'symbol': '€', 'name': 'EUR (€)'},
-    {'symbol': '£', 'name': 'GBP (£)'},
-    {'symbol': '¥', 'name': 'JPY (¥)'},
-    {'symbol': 'AED', 'name': 'AED'},
+  static const _currencies = [
+    _Currency('Rs.', 'LKR', 'Sri Lankan rupee'),
+    _Currency('₹', 'INR', 'Indian rupee'),
+    _Currency('\$', 'USD', 'US dollar'),
+    _Currency('€', 'EUR', 'Euro'),
+    _Currency('£', 'GBP', 'British pound'),
+    _Currency('¥', 'JPY', 'Japanese yen'),
+    _Currency('AED', 'AED', 'UAE dirham'),
   ];
+
+  static const _themeColors = <(Color, String)>[
+    (Color(0xFF6C5CE7), 'Purple'),
+    (Color(0xFF2196F3), 'Blue'),
+    (Color(0xFF009688), 'Teal'),
+    (Color(0xFF3F51B5), 'Indigo'),
+    (Color(0xFFE91E63), 'Pink'),
+    (Color(0xFFFF9800), 'Orange'),
+    (Color(0xFFF44336), 'Red'),
+    (Color(0xFF4CAF50), 'Green'),
+  ];
+
+  static _Currency _currencyFor(String symbol) => _currencies.firstWhere(
+        (c) => c.symbol == symbol,
+        orElse: () => _currencies.first,
+      );
+
+  static String _colorName(Color c) {
+    for (final t in _themeColors) {
+      if (t.$1.toARGB32() == c.toARGB32()) return t.$2;
+    }
+    return 'Custom';
+  }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final settings = context.watch<SettingsProvider>();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary =
-        Theme.of(context).textTheme.titleLarge?.color ?? AppColors.textPrimary;
-    final bgColor = Theme.of(context).scaffoldBackgroundColor;
+    final currency = _currencyFor(settings.currencySymbol);
 
     return Scaffold(
-      backgroundColor: bgColor,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: bgColor,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          style: AppUi.roundIconStyle(context),
-          icon: Icon(Icons.chevron_left_rounded,
-            color: textPrimary,
-            size: 26,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leadingWidth: 64,
+        leading: Center(child: roundBackButton(context)),
+        centerTitle: true,
         title: Text(
           'Settings',
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color: textPrimary,
+            color: AppUi.textPrimary(context),
           ),
         ),
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ── Appearance ────────────────────────────────────────────────
-            _SectionLabel('Appearance'),
-            const SizedBox(height: 8),
-            _SettingsList(
-              children: [
-                // Dark Mode toggle
-                _DarkModeRow(
-                  isDark: isDark,
-                  value: settings.isDarkMode,
-                  onChanged: (_) => settings.toggleDarkMode(),
-                ),
-                // Theme Color picker
-                _ThemeColorRow(
-                  currentColor: settings.themeColor,
-                  onTap: () => _showThemeColorSheet(context, settings),
-                ),
-              ],
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 48),
+        children: [
+          const _GroupLabel('Appearance'),
+          _Group(children: [
+            _SwitchRow(
+              icon: Icons.dark_mode_outlined,
+              label: 'Dark Mode',
+              value: settings.isDarkMode,
+              onChanged: (_) => settings.toggleDarkMode(),
             ),
-            const SizedBox(height: 20),
-
-            // ── General ───────────────────────────────────────────────────
-            _SectionLabel('General'),
-            const SizedBox(height: 8),
-            _SettingsList(
-              children: [
-                // Currency
-                _SettingsRow(
-                  icon: Icons.attach_money_rounded,
-                  iconColor: const Color(0xFF2ECC71),
-                  label: 'Currency',
-                  value: _currencies.firstWhere(
-                    (c) => c['symbol'] == settings.currencySymbol,
-                    orElse: () => _currencies.first,
-                  )['name']!,
-                  onTap: () => _showCurrencySheet(context, settings),
+            _Row(
+              icon: Icons.palette_outlined,
+              label: 'Theme Color',
+              value: _colorName(settings.themeColor),
+              trailing: Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: settings.themeColor,
+                  shape: BoxShape.circle,
                 ),
-                // PIN Lock
-                _SettingsRow(
-                  icon: Icons.lock_outline_rounded,
-                  iconColor: const Color(0xFFE74C3C),
-                  label: 'PIN Lock',
-                  value: 'Enabled',
-                  onTap: () => _showComingSoon(context),
-                ),
-                // Change PIN
-                _SettingsRow(
-                  icon: Icons.edit_outlined,
-                  iconColor: AppColors.primary,
-                  label: 'Change PIN',
-                  value: '',
-                  onTap: () => _showComingSoon(context),
-                ),
-                // Clear All Data
-                _SettingsRow(
-                  icon: Icons.delete_outline_rounded,
-                  iconColor: const Color(0xFFE74C3C),
-                  label: 'Clear All Data',
-                  value: '',
-                  labelColor: const Color(0xFFE74C3C),
-                  onTap: () => _showClearDataDialog(context),
-                ),
-                // About App
-                _SettingsRow(
-                  icon: Icons.info_outline_rounded,
-                  iconColor: const Color(0xFF4A6CF7),
-                  label: 'About App',
-                  value: 'Version 1.0.0',
-                  isLast: true,
-                  onTap: () => _showAbout(context),
-                ),
-              ],
+              ),
+              onTap: () => _showThemeColorSheet(context, settings),
             ),
-          ],
-        ),
+          ]),
+          const _GroupLabel('General'),
+          _Group(children: [
+            _Row(
+              icon: Icons.payments_outlined,
+              label: 'Currency',
+              value: '${currency.code} · ${currency.symbol}',
+              onTap: () => _showCurrencySheet(context, settings),
+            ),
+            _Row(
+              icon: Icons.slideshow_outlined,
+              label: 'Welcome Tour',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const OnboardingScreen(replay: true),
+                ),
+              ),
+            ),
+          ]),
+          const _GroupLabel('Data'),
+          _Group(children: [
+            if (kDebugMode)
+              _Row(
+                icon: Icons.science_outlined,
+                label: 'Add Demo Transactions',
+                value: 'Debug builds only',
+                onTap: () => _seedDemoData(context),
+              ),
+            _Row(
+              icon: Icons.delete_outline_rounded,
+              label: 'Delete All Data',
+              danger: true,
+              onTap: () => _showClearDataDialog(context),
+            ),
+          ]),
+          const FormHintText(
+            'Everything in Moneygrow is stored only on this phone',
+            padding: EdgeInsets.fromLTRB(4, 8, 4, 0),
+          ),
+          const _GroupLabel('About'),
+          _Group(children: [
+            _Row(
+              icon: Icons.info_outline_rounded,
+              label: 'About Moneygrow',
+              value: 'Version $_appVersion',
+              onTap: () => _showAbout(context),
+            ),
+          ]),
+        ],
       ),
     );
   }
 
-  // ─── Dialogs ─────────────────────────────────────────────────────────────
-
-  // Preset theme colors
-  static const List<Map<String, dynamic>> _themeColors = [
-    {'color': Color(0xFF6C5CE7), 'name': 'Purple'},
-    {'color': Color(0xFF2196F3), 'name': 'Blue'},
-    {'color': Color(0xFF009688), 'name': 'Teal'},
-    {'color': Color(0xFF3F51B5), 'name': 'Indigo'},
-    {'color': Color(0xFFE91E63), 'name': 'Pink'},
-    {'color': Color(0xFFFF9800), 'name': 'Orange'},
-    {'color': Color(0xFFF44336), 'name': 'Red'},
-    {'color': Color(0xFF4CAF50), 'name': 'Green'},
-  ];
+  // ─── Sheets and dialogs ──────────────────────────────────────────────────
 
   Future<void> _showThemeColorSheet(
       BuildContext context, SettingsProvider settings) async {
     await showModalBottomSheet(
       context: context,
+      backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) => FormSheet(
+        title: 'Theme Color',
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+          child: GridView.count(
+            crossAxisCount: 4,
+            shrinkWrap: true,
+            mainAxisSpacing: 8,
+            crossAxisSpacing: 8,
+            childAspectRatio: 0.95,
+            physics: const NeverScrollableScrollPhysics(),
             children: [
-              Text(
-                'Theme Color',
-                style: GoogleFonts.inter(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).textTheme.titleLarge?.color,
+              for (final (color, name) in _themeColors)
+                _Swatch(
+                  color: color,
+                  name: name,
+                  selected:
+                      settings.themeColor.toARGB32() == color.toARGB32(),
+                  onTap: () async {
+                    await settings.setThemeColor(color);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
                 ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Choose an accent color for the app',
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: Theme.of(context).textTheme.bodyMedium?.color,
-                ),
-              ),
-              const SizedBox(height: 20),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: 16,
-                  childAspectRatio: 1,
-                ),
-                itemCount: _themeColors.length,
-                itemBuilder: (context, index) {
-                  final item = _themeColors[index];
-                  final color = item['color'] as Color;
-                  final name = item['name'] as String;
-                  final isSelected =
-                      settings.themeColor.toARGB32() == color.toARGB32();
-
-                  return GestureDetector(
-                    onTap: () async {
-                      await settings.setThemeColor(color);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    },
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          width: 48,
-                          height: 48,
-                          decoration: BoxDecoration(
-                            color: color,
-                            shape: BoxShape.circle,
-                            border: isSelected
-                                ? Border.all(
-                                    color: Theme.of(context)
-                                            .textTheme
-                                            .titleLarge
-                                            ?.color ??
-                                        Colors.white,
-                                    width: 3,
-                                  )
-                                : null,
-                            boxShadow: [
-                              BoxShadow(
-                                color: color.withValues(alpha: 0.4),
-                                blurRadius: isSelected ? 12 : 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: isSelected
-                              ? const Icon(Icons.check_rounded,
-                                  color: Colors.white, size: 22)
-                              : null,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 11,
-                            fontWeight:
-                                isSelected ? FontWeight.w600 : FontWeight.w400,
-                            color: isSelected
-                                ? color
-                                : Theme.of(context).textTheme.bodySmall?.color,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
             ],
           ),
         ),
@@ -285,45 +220,23 @@ class _SettingsScreenState extends State<SettingsScreen>
       BuildContext context, SettingsProvider settings) async {
     await showModalBottomSheet(
       context: context,
+      backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) => FormSheet(
+        title: 'Currency',
+        child: Flexible(
+          child: ListView(
+            shrinkWrap: true,
             children: [
-              Text(
-                'Select Currency',
-                style: GoogleFonts.inter(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).textTheme.titleLarge?.color,
+              for (final c in _currencies)
+                _CurrencyOption(
+                  currency: c,
+                  selected: settings.currencySymbol == c.symbol,
+                  onTap: () async {
+                    await settings.setCurrencySymbol(c.symbol);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
                 ),
-              ),
-              const SizedBox(height: 16),
-              ..._currencies.map((c) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(c['name']!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 15,
-                          color: Theme.of(context).textTheme.bodyLarge?.color,
-                        )),
-                    trailing: settings.currencySymbol == c['symbol']
-                        ? Icon(Icons.check_rounded, color: AppColors.primary)
-                        : null,
-                    onTap: () async {
-                      await settings.setCurrencySymbol(c['symbol']!);
-                      if (ctx.mounted) Navigator.pop(ctx);
-                    },
-                  )),
             ],
           ),
         ),
@@ -335,18 +248,22 @@ class _SettingsScreenState extends State<SettingsScreen>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        title: Text('Clear All Data',
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: AppUi.card(context),
+        title: Text('Delete all your data?',
             style: GoogleFonts.inter(
-              fontWeight: FontWeight.w700,
-              color: Theme.of(context).textTheme.titleLarge?.color,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              color: AppUi.textPrimary(context),
             )),
         content: Text(
-          'This will permanently delete all your transactions. This action cannot be undone.',
+          'This permanently deletes your transactions, accounts, budgets, '
+          'goals, lends and borrows, salary plans and OT logs from this '
+          "phone. It can't be undone.",
           style: GoogleFonts.inter(
-            color: Theme.of(context).textTheme.bodyMedium?.color,
-            fontSize: 14,
+            fontSize: 15,
+            height: 1.4,
+            color: AppUi.textSecondary(context),
           ),
         ),
         actions: [
@@ -354,19 +271,15 @@ class _SettingsScreenState extends State<SettingsScreen>
             onPressed: () => Navigator.pop(ctx, false),
             child: Text('Cancel',
                 style: GoogleFonts.inter(
-                    color: Theme.of(context).textTheme.bodyMedium?.color)),
+                    fontSize: 15, color: AppUi.textPrimary(context))),
           ),
-          ElevatedButton(
+          TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFFE74C3C),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10)),
-              elevation: 0,
-            ),
-            child: Text('Clear',
+            child: Text('Delete Everything',
                 style: GoogleFonts.inter(
-                    color: Colors.white, fontWeight: FontWeight.w600)),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppUi.errorText(context))),
           ),
         ],
       ),
@@ -388,12 +301,9 @@ class _SettingsScreenState extends State<SettingsScreen>
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('All data cleared',
+            content: Text('All data deleted',
                 style: GoogleFonts.inter(fontSize: 14)),
             behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.all(16),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
       }
@@ -405,87 +315,41 @@ class _SettingsScreenState extends State<SettingsScreen>
       context: context,
       builder: (ctx) => Dialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        backgroundColor: Theme.of(context).colorScheme.surface,
+        backgroundColor: AppUi.card(context),
         child: Padding(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(24, 28, 24, 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // App Icon / Logo area
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGradient,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: const Icon(
-                  Icons.account_balance_wallet_rounded,
-                  color: Colors.white,
-                  size: 36,
-                ),
-              ),
-              const SizedBox(height: 16),
               Text(
                 'Moneygrow',
                 style: GoogleFonts.inter(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).textTheme.titleLarge?.color,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                  color: AppUi.textPrimary(context),
                 ),
               ),
               const SizedBox(height: 4),
               Text(
-                'Version 1.0.0',
+                'Version $_appVersion',
                 style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: Theme.of(context).textTheme.bodySmall?.color,
+                  fontSize: 14,
+                  color: AppUi.textSecondary(context),
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Manage your money smartly and easily.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: Theme.of(context).textTheme.bodyMedium?.color,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Divider(
-                height: 1,
-                color: Theme.of(context).dividerTheme.color ??
-                    const Color(0xFFF0F0F0),
               ),
               const SizedBox(height: 16),
-              // Seed Data Button
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    await _seedDemoData(context);
-                  },
-                  icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-                  label: Text(
-                    'Seed Demo Data',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    elevation: 0,
-                  ),
+              Text(
+                'Tracks your spending, accounts and pay. Your data stays on '
+                'this phone.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 15,
+                  height: 1.4,
+                  color: AppUi.textSecondary(context),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 16),
               SizedBox(
                 width: double.infinity,
                 child: TextButton(
@@ -493,18 +357,11 @@ class _SettingsScreenState extends State<SettingsScreen>
                   child: Text(
                     'Close',
                     style: GoogleFonts.inter(
-                      color: Theme.of(context).textTheme.bodyMedium?.color,
-                      fontWeight: FontWeight.w500,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppUi.textPrimary(context),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                '© 2024 Moneygrow. All rights reserved.',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  color: Theme.of(context).textTheme.bodySmall?.color,
                 ),
               ),
             ],
@@ -926,7 +783,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   color: Colors.white, strokeWidth: 2),
             ),
             const SizedBox(width: 14),
-            Text('Seeding demo data…',
+            Text('Adding demo transactions…',
                 style: GoogleFonts.inter(fontSize: 14)),
           ],
         ),
@@ -947,16 +804,12 @@ class _SettingsScreenState extends State<SettingsScreen>
         SnackBar(
           content: Row(
             children: [
-              const Icon(Icons.check_circle_rounded,
-                  color: Colors.white, size: 20),
-              const SizedBox(width: 10),
               Text(
-                '${seedTransactions.length} demo transactions added!',
+                'Added ${seedTransactions.length} demo transactions',
                 style: GoogleFonts.inter(fontSize: 14),
               ),
             ],
           ),
-          backgroundColor: AppColors.income,
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.all(16),
           shape:
@@ -969,9 +822,8 @@ class _SettingsScreenState extends State<SettingsScreen>
       ScaffoldMessenger.of(context).clearSnackBars();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error seeding data: $e',
+          content: Text("Couldn't add the demo transactions. $e",
               style: GoogleFonts.inter(fontSize: 14)),
-          backgroundColor: AppColors.expense,
           behavior: SnackBarBehavior.floating,
           margin: const EdgeInsets.all(16),
           shape:
@@ -980,30 +832,18 @@ class _SettingsScreenState extends State<SettingsScreen>
       );
     }
   }
-
-  void _showComingSoon(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Coming soon!', style: GoogleFonts.inter(fontSize: 14)),
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-  }
 }
 
-// ─── UI Components ────────────────────────────────────────────────────────────
+// ─── Pieces ──────────────────────────────────────────────────────────────────
 
-class _SectionLabel extends StatelessWidget {
+class _GroupLabel extends StatelessWidget {
   final String text;
-  const _SectionLabel(this.text);
+  const _GroupLabel(this.text);
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(left: 6),
+      padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
       child: Text(
         text,
         style: GoogleFonts.inter(
@@ -1016,9 +856,10 @@ class _SectionLabel extends StatelessWidget {
   }
 }
 
-class _SettingsList extends StatelessWidget {
+/// One card of rows separated by hairlines that start at the label column.
+class _Group extends StatelessWidget {
   final List<Widget> children;
-  const _SettingsList({required this.children});
+  const _Group({required this.children});
 
   @override
   Widget build(BuildContext context) {
@@ -1026,232 +867,285 @@ class _SettingsList extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: AppUi.cardDecoration(context),
       child: Column(
-        children: children,
-      ),
-    );
-  }
-}
-
-/// Dark mode toggle row (uses a Switch instead of chevron).
-class _DarkModeRow extends StatelessWidget {
-  final bool isDark;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  const _DarkModeRow(
-      {required this.isDark, required this.value, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    final textPrimary =
-        Theme.of(context).textTheme.titleLarge?.color ?? AppColors.textPrimary;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
         children: [
-          // Icon
-          SizedBox(
-            width: 28,
-            child: Icon(
-              isDark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-              color: AppUi.textPrimary(context),
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 14),
-          // Label
-          Expanded(
-            child: Text(
-              'Dark Mode',
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: textPrimary,
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 1,
+                indent: 56,
+                color: AppUi.border(context),
               ),
-            ),
-          ),
-          // Toggle switch
-          Switch(
-            value: value,
-            onChanged: onChanged,
-            activeThumbColor: Colors.white,
-            activeTrackColor: AppColors.primary,
-            inactiveThumbColor: Theme.of(context).textTheme.bodySmall?.color,
-            inactiveTrackColor: Theme.of(context).dividerTheme.color ??
-                Theme.of(context).dividerColor,
-          ),
+            children[i],
+          ],
         ],
       ),
     );
   }
 }
 
-/// Theme color picker row (shows a color swatch with the current color).
-class _ThemeColorRow extends StatelessWidget {
-  final Color currentColor;
-  final VoidCallback onTap;
-  const _ThemeColorRow({required this.currentColor, required this.onTap});
+class _RowFrame extends StatelessWidget {
+  final IconData icon;
+  final Color iconColor;
+  final Widget body;
+  final Widget? end;
+
+  const _RowFrame({
+    required this.icon,
+    required this.iconColor,
+    required this.body,
+    this.end,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final textPrimary =
-        Theme.of(context).textTheme.titleLarge?.color ?? AppColors.textPrimary;
-    final dividerColor =
-        Theme.of(context).dividerTheme.color ?? const Color(0xFFF0F0F0);
-    final textHint =
-        Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textHint;
-
-    return Column(
-      children: [
-        Divider(height: 1, indent: 58, endIndent: 0, color: dividerColor),
-        InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                // Icon
-                SizedBox(
-                  width: 28,
-                  child: Icon(
-                    Icons.palette_rounded,
-                    color: AppUi.textPrimary(context),
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                // Label
-                Expanded(
-                  child: Text(
-                    'Theme Color',
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: textPrimary,
-                    ),
-                  ),
-                ),
-                // Color swatch preview
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: currentColor,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: currentColor.withValues(alpha: 0.4),
-                        blurRadius: 6,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(Icons.chevron_right_rounded, color: textHint, size: 20),
-              ],
-            ),
-          ),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 56),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+        child: Row(
+          children: [
+            SizedBox(width: 24, child: Icon(icon, size: 22, color: iconColor)),
+            const SizedBox(width: 16),
+            Expanded(child: body),
+            if (end != null) end!,
+          ],
         ),
-      ],
+      ),
     );
   }
 }
 
-class _SettingsRow extends StatelessWidget {
+class _Row extends StatelessWidget {
   final IconData icon;
-  final Color iconColor;
   final String label;
-  final String value;
-  final Color? labelColor;
-  final bool isLast;
+  final String? value;
+  final Widget? trailing;
+  final bool danger;
   final VoidCallback onTap;
 
-  const _SettingsRow({
+  const _Row({
     required this.icon,
-    required this.iconColor,
+    required this.label,
+    required this.onTap,
+    this.value,
+    this.trailing,
+    this.danger = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color =
+        danger ? AppUi.errorText(context) : AppUi.textPrimary(context);
+    return Semantics(
+      button: true,
+      label: value == null ? label : '$label, $value',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: _RowFrame(
+          icon: icon,
+          iconColor: danger ? color : AppUi.textSecondary(context),
+          body: Text(label,
+              style: GoogleFonts.inter(fontSize: 16, color: color)),
+          end: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (trailing != null) ...[trailing!, const SizedBox(width: 8)],
+              if (value != null)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 160),
+                  child: Text(
+                    value!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 15, color: AppUi.textSecondary(context)),
+                  ),
+                ),
+              if (!danger) ...[
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right_rounded,
+                    size: 20, color: AppUi.textHint(context)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  const _SwitchRow({
+    required this.icon,
     required this.label,
     required this.value,
-    this.labelColor,
-    this.isLast = false,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MergeSemantics(
+      child: InkWell(
+        onTap: () => onChanged(!value),
+        child: _RowFrame(
+          icon: icon,
+          iconColor: AppUi.textSecondary(context),
+          body: Text(label,
+              style: GoogleFonts.inter(
+                  fontSize: 16, color: AppUi.textPrimary(context))),
+          end: Switch(
+            value: value,
+            onChanged: onChanged,
+            activeThumbColor: Colors.white,
+            activeTrackColor: AppColors.primary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  final Color color;
+  final String name;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _Swatch({
+    required this.color,
+    required this.name,
+    required this.selected,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final textPrimary =
-        Theme.of(context).textTheme.titleLarge?.color ?? AppColors.textPrimary;
-    final textSecondary = Theme.of(context).textTheme.bodyMedium?.color ??
-        AppColors.textSecondary;
-    final textHint =
-        Theme.of(context).textTheme.bodySmall?.color ?? AppColors.textHint;
-    final dividerColor =
-        Theme.of(context).dividerTheme.color ?? const Color(0xFFF5F5F5);
-
-    return Column(
-      children: [
-        InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: isLast ? const Radius.circular(16) : Radius.zero,
-            bottomRight: isLast ? const Radius.circular(16) : Radius.zero,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 28,
-                  child: Icon(
-                    icon,
-                    size: 22,
-                    color: labelColor ?? AppUi.textPrimary(context),
-                  ),
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: name,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 52,
+              height: 52,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: selected
+                      ? AppUi.textPrimary(context)
+                      : Colors.transparent,
+                  width: 2,
                 ),
-                const SizedBox(width: 14),
-                // Label
-                Expanded(
-                  child: Text(
-                    label,
-                    style: GoogleFonts.inter(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w500,
-                      color: labelColor ?? textPrimary,
-                    ),
-                  ),
-                ),
-                // Value
-                if (value.isNotEmpty)
-                  Flexible(
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerRight,
-                      child: Text(
-                        value,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          color: textSecondary,
-                        ),
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: 4),
-                Icon(Icons.chevron_right_rounded, color: textHint, size: 20),
-              ],
+              ),
+              child: Container(
+                decoration:
+                    BoxDecoration(color: color, shape: BoxShape.circle),
+                child: selected
+                    ? const Icon(Icons.check_rounded,
+                        color: Colors.white, size: 22)
+                    : null,
+              ),
             ),
+            const SizedBox(height: 6),
+            Text(
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+                color: selected
+                    ? AppUi.textPrimary(context)
+                    : AppUi.textSecondary(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CurrencyOption extends StatelessWidget {
+  final _Currency currency;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _CurrencyOption({
+    required this.currency,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppUi.raised(context),
+                  shape: BoxShape.circle,
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Text(currency.symbol,
+                        style: GoogleFonts.inter(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppUi.textPrimary(context))),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(currency.name,
+                        style: GoogleFonts.inter(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w500,
+                            color: AppUi.textPrimary(context))),
+                    const SizedBox(height: 2),
+                    Text(currency.code,
+                        style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: AppUi.textSecondary(context))),
+                  ],
+                ),
+              ),
+              if (selected)
+                Icon(Icons.check_rounded, color: AppUi.textPrimary(context)),
+            ],
           ),
         ),
-        if (!isLast)
-          Divider(
-            height: 1,
-            indent: 58,
-            endIndent: 0,
-            color: dividerColor,
-          ),
-      ],
+      ),
     );
   }
 }

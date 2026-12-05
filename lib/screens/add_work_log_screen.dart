@@ -1,16 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
-import '../core/constants/app_colors.dart';
 import '../models/otn_models.dart';
 import '../providers/otn_provider.dart';
+import '../widgets/form_rows.dart';
+import '../widgets/ui_kit.dart';
 
+/// Bottom sheet that logs one day for the OT tracker: worked (with hours and
+/// in / out times), leave, no pay or a holiday.
+///
+/// Problems are shown inline as soon as they appear (a day that is already
+/// logged, a future date, more than 24 hours) and Save stays disabled until
+/// the day is valid, so nothing fails silently behind the sheet.
 class AddWorkLogScreen extends StatefulWidget {
   final WorkLogEntry? existing;
+
+  /// Day a new entry starts on. Defaults to today.
   final DateTime? initialMonth;
 
   const AddWorkLogScreen({super.key, this.existing, this.initialMonth});
@@ -21,42 +30,62 @@ class AddWorkLogScreen extends StatefulWidget {
 
 class _AddWorkLogScreenState extends State<AddWorkLogScreen> {
   final _hoursController = TextEditingController();
+  final _hoursFocus = FocusNode();
 
-  late DateTime _month;
-  late int _day;
+  /// The entry being edited. Changes when the user jumps to an existing day.
+  WorkLogEntry? _existing;
+  late DateTime _date;
   TimeOfDay? _inTime;
   TimeOfDay? _outTime;
   late WorkStatus _status;
   bool _isSaving = false;
-  int _daysInMonth = 31;
 
   bool get _isWorked => _status == WorkStatus.worked;
+  bool get _isEditing => _existing != null;
 
   @override
   void initState() {
     super.initState();
     final e = widget.existing;
     if (e != null) {
-      _month = DateTime(e.year, e.month);
-      _day = e.day;
-      _inTime = e.inTime != null ? _parseTime(e.inTime!) : null;
-      _outTime = e.outTime != null ? _parseTime(e.outTime!) : null;
-      _status = e.status;
-      _hoursController.text = e.hours == e.hours.truncateToDouble()
-          ? e.hours.toStringAsFixed(0)
-          : e.hours.toString();
+      _load(e);
     } else {
-      final now = DateTime.now();
-      _month = DateTime(now.year, now.month);
-      _day = now.day;
+      final start = widget.initialMonth ?? DateTime.now();
+      _date = DateTime(start.year, start.month, start.day);
       _status = WorkStatus.worked;
-      _hoursController.text = '8';
+      final standard =
+          context.read<OtnProvider>().settings.standardHoursPerDay;
+      _hoursController.text = _plain(standard);
     }
-    _daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-    _hoursController.addListener(() => setState(() {}));
+    _hoursController.addListener(_refresh);
   }
 
-  TimeOfDay? _parseTime(String t) {
+  void _load(WorkLogEntry e) {
+    _existing = e;
+    _date = DateTime(e.year, e.month, e.day);
+    _inTime = e.inTime != null ? _parseTime(e.inTime!) : null;
+    _outTime = e.outTime != null ? _parseTime(e.outTime!) : null;
+    _status = e.status;
+    _hoursController.text = e.status == WorkStatus.worked ? _plain(e.hours) : '';
+  }
+
+  void _refresh() => setState(() {});
+
+  @override
+  void dispose() {
+    _hoursController.dispose();
+    _hoursFocus.dispose();
+    super.dispose();
+  }
+
+  // ── Values ─────────────────────────────────────────────────────────────────
+
+  static String _plain(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+  static String _h(double v) => '${_plain(v)}h';
+
+  static TimeOfDay? _parseTime(String t) {
     final parts = t.split(':');
     if (parts.length != 2) return null;
     final h = int.tryParse(parts[0]);
@@ -65,137 +94,104 @@ class _AddWorkLogScreenState extends State<AddWorkLogScreen> {
     return TimeOfDay(hour: h, minute: m);
   }
 
-  @override
-  void dispose() {
-    _hoursController.dispose();
-    super.dispose();
-  }
+  static String _fmt(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-  double get _hours =>
-      double.tryParse(_hoursController.text.replaceAll(',', '')) ?? 0;
-
-  void _recalcDaysInMonth() {
-    setState(() {
-      _daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
-      if (_day > _daysInMonth) _day = _daysInMonth;
-    });
-  }
-
-  Future<void> _pickMonthAndDay() async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: DateTime(_month.year, _month.month, _day),
-      firstDate: DateTime(2020),
-      lastDate: DateTime(2035, 12),
-      helpText: 'Select date',
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: ColorScheme.fromSeed(
-              seedColor: AppColors.primary,
-              brightness: Theme.of(context).brightness),
-        ),
-        child: child!,
-      ),
-    );
-    if (picked != null) {
-      setState(() {
-        _month = DateTime(picked.year, picked.month);
-        _day = picked.day;
-      });
-      _recalcDaysInMonth();
-    }
-  }
-
-  Future<void> _pickTime({required bool isIn}) async {
-    final current = isIn ? _inTime : _outTime;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: current ?? const TimeOfDay(hour: 8, minute: 0),
-      builder: (context, child) => Theme(
-        data: Theme.of(context).copyWith(
-          colorScheme: ColorScheme.fromSeed(
-              seedColor: AppColors.primary,
-              brightness: Theme.of(context).brightness),
-        ),
-        child: child!,
-      ),
-    );
-    if (picked != null) {
-      setState(() {
-        if (isIn) {
-          _inTime = picked;
-        } else {
-          _outTime = picked;
-        }
-        // Auto-fill hours from in/out when both are set
-        if (_inTime != null && _outTime != null) {
-          _hoursController.text =
-              _computeFromTimes(_inTime!, _outTime!).toStringAsFixed(1);
-        }
-      });
-    }
-  }
-
-  double _computeFromTimes(TimeOfDay in_, TimeOfDay out) {
-    var diff = (out.hour * 60 + out.minute) - (in_.hour * 60 + in_.minute);
+  static double _between(TimeOfDay a, TimeOfDay b) {
+    var diff = (b.hour * 60 + b.minute) - (a.hour * 60 + a.minute);
     if (diff < 0) diff += 24 * 60; // crosses midnight
     return diff / 60.0;
   }
 
-  void _showDuplicateWarning() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('An entry already exists for this day.',
-            style: GoogleFonts.inter(fontSize: 13)),
-        backgroundColor: AppColors.expense,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
+  double get _hours => double.tryParse(_hoursController.text.trim()) ?? 0;
+
+  WorkLogEntry? _clash(OtnProvider p) {
+    for (final e in p.entries) {
+      if (e.year == _date.year &&
+          e.month == _date.month &&
+          e.day == _date.day &&
+          e.id != _existing?.id) {
+        return e;
+      }
+    }
+    return null;
+  }
+
+  bool get _isFuture {
+    final now = DateTime.now();
+    return _date.isAfter(DateTime(now.year, now.month, now.day));
+  }
+
+  // ── Actions ────────────────────────────────────────────────────────────────
+
+  Future<void> _pickDate() async {
+    FocusScope.of(context).unfocus();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final first = DateTime(2020);
+    final initial =
+        _date.isAfter(today) ? today : (_date.isBefore(first) ? first : _date);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: first,
+      lastDate: today,
     );
+    if (picked != null) setState(() => _date = picked);
+  }
+
+  Future<void> _pickTime({required bool isIn}) async {
+    FocusScope.of(context).unfocus();
+    final current = isIn ? _inTime : _outTime;
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: current ??
+          (isIn
+              ? const TimeOfDay(hour: 8, minute: 0)
+              : const TimeOfDay(hour: 17, minute: 0)),
+    );
+    if (picked == null) return;
+    setState(() {
+      if (isIn) {
+        _inTime = picked;
+      } else {
+        _outTime = picked;
+      }
+      // Fill in the hours once both times are known.
+      if (_inTime != null && _outTime != null) {
+        _hoursController.text = _plain(_between(_inTime!, _outTime!));
+      }
+    });
+  }
+
+  void _setStatus(WorkStatus s) {
+    setState(() {
+      _status = s;
+      if (s == WorkStatus.worked && _hours <= 0) {
+        final standard =
+            context.read<OtnProvider>().settings.standardHoursPerDay;
+        _hoursController.text = _plain(standard);
+      }
+    });
   }
 
   Future<void> _save() async {
-    final provider = context.read<OtnProvider>();
-
-    final duplicate = provider.hasEntryForDate(
-      _month.year,
-      _month.month,
-      _day,
-      exceptId: widget.existing?.id,
-    );
-    if (duplicate && mounted) {
-      _showDuplicateWarning();
-      return;
-    }
-
-    if (_isWorked && (_hours <= 0)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Please enter worked hours.',
-              style: GoogleFonts.inter(fontSize: 13)),
-          backgroundColor: AppColors.expense,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
-      return;
-    }
-
+    if (_isSaving) return;
+    FocusScope.of(context).unfocus();
     setState(() => _isSaving = true);
+    final provider = context.read<OtnProvider>();
     final entry = WorkLogEntry(
-      id: widget.existing?.id ?? const Uuid().v4(),
-      year: _month.year,
-      month: _month.month,
-      day: _day,
+      id: _existing?.id ?? const Uuid().v4(),
+      year: _date.year,
+      month: _date.month,
+      day: _date.day,
       inTime: _isWorked && _inTime != null ? _fmt(_inTime!) : null,
       outTime: _isWorked && _outTime != null ? _fmt(_outTime!) : null,
       hours: _isWorked ? _hours : 0,
       status: _status,
     );
-
     try {
-      if (widget.existing != null) {
+      if (_isEditing) {
         await provider.updateEntry(entry);
       } else {
         await provider.addEntry(entry);
@@ -204,174 +200,214 @@ class _AddWorkLogScreenState extends State<AddWorkLogScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSaving = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Failed to save: $e',
-              style: GoogleFonts.inter(fontSize: 13)),
-          backgroundColor: AppColors.expense,
-          behavior: SnackBarBehavior.floating,
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        ),
-      );
+      _showSheetError("Couldn't save this day. $e");
     }
   }
 
-  String _fmt(TimeOfDay t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+  Future<void> _delete() async {
+    final e = _existing;
+    if (e == null) return;
+    final day = DateFormat('EEE d MMM').format(_date);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: AppUi.card(context),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text('Delete $day?',
+            style: GoogleFonts.inter(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: AppUi.textPrimary(context))),
+        content: Text(
+          'The ${e.status.label.toLowerCase()} entry for this day will be '
+          'removed from the month.',
+          style: GoogleFonts.inter(
+              fontSize: 15, color: AppUi.textSecondary(context)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: Text('Cancel',
+                style: GoogleFonts.inter(
+                    fontSize: 15, color: AppUi.textPrimary(context))),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            child: Text('Delete',
+                style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppUi.errorText(context))),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    await context.read<OtnProvider>().deleteEntry(e.id);
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  /// Errors from saving are shown inside the sheet, where they can be seen.
+  String? _saveError;
+  void _showSheetError(String msg) => setState(() => _saveError = msg);
+
+  // ── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final provider = context.watch<OtnProvider>();
+    final standard = provider.settings.standardHoursPerDay;
+    final clash = _clash(provider);
+    final hours = _hours;
+    final tooLong = _isWorked && hours > 24;
+    final canSave = clash == null &&
+        !_isFuture &&
+        (!_isWorked || (hours > 0 && !tooLong));
+    final divider =
+        Divider(height: 1, thickness: 1, color: AppUi.border(context));
+
+    String caption;
+    if (!_isWorked) {
+      caption = 'No working hours on a ${_status.label.toLowerCase()} day';
+    } else {
+      final times = (_inTime != null && _outTime != null)
+          ? '${_inTime!.format(context)} to ${_outTime!.format(context)} · '
+          : '';
+      final String extra;
+      if (hours <= 0) {
+        extra = 'How many hours did you work?';
+      } else if (hours > standard) {
+        extra = '${_h(hours - standard)} overtime';
+      } else if (hours == standard) {
+        extra = 'A standard ${_h(standard)} day';
+      } else {
+        extra = '${_h(standard - hours)} under a ${_h(standard)} day';
+      }
+      caption = '$times$extra';
+    }
 
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
+        color: AppUi.card(context),
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Header
+            const SizedBox(height: 10),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppUi.border(context),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
               child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16),
+                  Expanded(
                     child: Text(
-                      widget.existing != null ? 'Edit Day' : 'Add Day',
+                      _isEditing ? 'Edit Day' : 'Log a Day',
                       style: GoogleFonts.inter(
                         fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).textTheme.titleLarge?.color,
+                        fontWeight: FontWeight.w600,
+                        color: AppUi.textPrimary(context),
                       ),
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Close',
                     icon: Icon(Icons.close_rounded,
-                        color: Theme.of(context).textTheme.titleLarge?.color),
+                        color: AppUi.textSecondary(context)),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
             ),
-
-            // Content
             Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _SectionLabel('Status of work'),
-                    const SizedBox(height: 8),
-                    _StatusSelector(
+              child: ListView(
+                shrinkWrap: true,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+                    child: FormSegmented<WorkStatus>(
+                      options: [
+                        for (final s in WorkStatus.values) (s, s.label),
+                      ],
                       selected: _status,
-                      onChanged: (s) => setState(() => _status = s),
+                      onChanged: _setStatus,
                     ),
-                    const SizedBox(height: 20),
-                    _SectionLabel('Date'),
-                    const SizedBox(height: 8),
-                    GestureDetector(
-                      onTap: _pickMonthAndDay,
-                      child: _TileRow(
-                        icon: Icons.calendar_today_rounded,
-                        text: DateFormat('EEE, d MMMM yyyy')
-                            .format(DateTime(_month.year, _month.month, _day)),
-                        isDark: isDark,
-                      ),
-                    ),
-                    if (_isWorked) ...[
-                      const SizedBox(height: 20),
-                      _SectionLabel('In / Out time'),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () => _pickTime(isIn: true),
-                              child: _TileRow(
-                                icon: Icons.login_rounded,
-                                text: _inTime == null
-                                    ? 'In time'
-                                    : _inTime!.format(context),
-                                isDark: isDark,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: GestureDetector(
-                              onTap: () => _pickTime(isIn: false),
-                              child: _TileRow(
-                                icon: Icons.logout_rounded,
-                                text: _outTime == null
-                                    ? 'Out time'
-                                    : _outTime!.format(context),
-                                isDark: isDark,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      _SectionLabel('Hours worked'),
-                      const SizedBox(height: 8),
-                      _HoursField(controller: _hoursController),
-                      const SizedBox(height: 10),
-                      if (_inTime != null && _outTime != null)
-                        Padding(
-                          padding: const EdgeInsets.only(left: 4),
-                          child: Text(
-                            'Calculated from in/out: ${_computeFromTimes(_inTime!, _outTime!).toStringAsFixed(1)} hrs',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              color:
-                                  Theme.of(context).textTheme.bodySmall?.color,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-
-            // Save button
-            Container(
-              decoration: BoxDecoration(
-                color: Theme.of(context).scaffoldBackgroundColor,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.08),
-                    blurRadius: 20,
-                    offset: const Offset(0, -4),
                   ),
+                  _HoursHero(
+                    controller: _hoursController,
+                    focusNode: _hoursFocus,
+                    enabled: _isWorked,
+                    caption: caption,
+                  ),
+                  if (tooLong)
+                    const FormErrorText(
+                        'A day has 24 hours. Lower the hours to save.'),
+                  divider,
+                  FormPickerRow(
+                    leading: Icons.calendar_today_rounded,
+                    label: 'Date',
+                    value: DateFormat('EEE, d MMMM yyyy').format(_date),
+                    onTap: _pickDate,
+                  ),
+                  if (clash != null)
+                    _ClashNote(
+                      date: _date,
+                      clash: clash,
+                      onEdit: () => setState(() => _load(clash)),
+                    )
+                  else if (_isFuture)
+                    const FormErrorText(
+                        "This day hasn't happened yet. Pick today or an "
+                        'earlier day.'),
+                  if (_isWorked) ...[
+                    divider,
+                    FormPickerRow(
+                      leading: Icons.login_rounded,
+                      label: 'In',
+                      value: _inTime?.format(context) ?? 'Not set',
+                      muted: _inTime == null,
+                      onTap: () => _pickTime(isIn: true),
+                    ),
+                    divider,
+                    FormPickerRow(
+                      leading: Icons.logout_rounded,
+                      label: 'Out',
+                      value: _outTime?.format(context) ?? 'Not set',
+                      muted: _outTime == null,
+                      onTap: () => _pickTime(isIn: false),
+                    ),
+                    const FormHintText(
+                        'Optional. With both times set, the hours are worked '
+                        'out for you.',
+                        padding: EdgeInsets.fromLTRB(20, 0, 20, 16)),
+                  ],
+                  if (_isEditing) ...[
+                    divider,
+                    _DeleteRow(onTap: _delete),
+                  ],
+                  divider,
+                  if (_saveError != null)
+                    FormErrorText(_saveError!,
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0)),
                 ],
               ),
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-              child: SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: ElevatedButton(
-                  onPressed: _isSaving ? null : _save,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: Text(
-                    widget.existing != null ? 'Update' : 'Save Day',
-                    style: GoogleFonts.inter(
-                        fontSize: 16, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
+            ),
+            FormSaveButton(
+              label: _isEditing ? 'Save Changes' : 'Save Day',
+              enabled: canSave,
+              busy: _isSaving,
+              onPressed: _save,
             ),
           ],
         ),
@@ -380,167 +416,155 @@ class _AddWorkLogScreenState extends State<AddWorkLogScreen> {
   }
 }
 
-// ─── Widgets ─────────────────────────────────────────────────────────────────
+// ── Pieces ──────────────────────────────────────────────────────────────────
 
-class _SectionLabel extends StatelessWidget {
-  final String text;
-  const _SectionLabel(this.text);
+class _HoursHero extends StatelessWidget {
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final bool enabled;
+  final String caption;
+
+  const _HoursHero({
+    required this.controller,
+    required this.focusNode,
+    required this.enabled,
+    required this.caption,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: GoogleFonts.inter(
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
-        color: Theme.of(context).textTheme.titleLarge?.color,
+    final big = GoogleFonts.inter(
+      fontSize: 56,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -1.5,
+      color: AppUi.textPrimary(context),
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final hint = big.copyWith(color: AppUi.textHint(context));
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: enabled ? focusNode.requestFocus : null,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+        child: Column(
+          children: [
+            if (enabled)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: IntrinsicWidth(
+                      child: Semantics(
+                        label: 'Hours worked',
+                        child: TextField(
+                          controller: controller,
+                          focusNode: focusNode,
+                          style: big,
+                          textAlign: TextAlign.end,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
+                          textInputAction: TextInputAction.done,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                                RegExp(r'^\d{0,2}\.?\d{0,2}')),
+                          ],
+                          decoration: bareInput(hintText: '0', hintStyle: hint),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  ExcludeSemantics(child: Text('h', style: hint)),
+                ],
+              ),
+            if (enabled) const SizedBox(height: 8),
+            Text(
+              caption,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                  fontSize: 15, color: AppUi.textSecondary(context)),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _TileRow extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final bool isDark;
+/// Shown when the chosen date already has an entry, with a way to edit that
+/// one instead of making a second.
+class _ClashNote extends StatelessWidget {
+  final DateTime date;
+  final WorkLogEntry clash;
+  final VoidCallback onEdit;
 
-  const _TileRow(
-      {required this.icon, required this.text, required this.isDark});
+  const _ClashNote({
+    required this.date,
+    required this.clash,
+    required this.onEdit,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark ? AppColors.darkDivider : Colors.grey.shade200,
-        ),
-      ),
+    final day = DateFormat('EEE d MMM').format(date);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 12, 8),
       child: Row(
         children: [
-          Icon(icon, size: 18, color: AppColors.primary),
-          const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                color: Theme.of(context).textTheme.titleLarge?.color,
-              ),
+            child: FormErrorText(
+              '$day is already logged as ${clash.status.label.toLowerCase()}',
+              padding: EdgeInsets.zero,
             ),
           ),
-          Icon(Icons.chevron_right_rounded,
-              color: Theme.of(context).textTheme.bodySmall?.color),
+          TextButton(
+            onPressed: onEdit,
+            child: Text('Edit That Day',
+                style: GoogleFonts.inter(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: AppUi.textPrimary(context))),
+          ),
         ],
       ),
     );
   }
 }
 
-class _StatusSelector extends StatelessWidget {
-  final WorkStatus selected;
-  final ValueChanged<WorkStatus> onChanged;
-
-  const _StatusSelector({required this.selected, required this.onChanged});
+class _DeleteRow extends StatelessWidget {
+  final VoidCallback onTap;
+  const _DeleteRow({required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: WorkStatus.values.map((s) {
-        final isSelected = s == selected;
-        return GestureDetector(
-          onTap: () => onChanged(s),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isSelected
-                  ? s.color
-                  : Theme.of(context).brightness == Brightness.dark
-                      ? AppColors.darkSurface
-                      : Colors.white,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: isSelected ? s.color : Colors.grey.shade300,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(s.icon,
-                    size: 16,
-                    color: isSelected
-                        ? Colors.white
-                        : Theme.of(context).textTheme.bodySmall?.color),
-                const SizedBox(width: 6),
-                Text(
-                  s.label,
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isSelected
-                        ? Colors.white
-                        : Theme.of(context).textTheme.titleLarge?.color,
-                  ),
+    final color = AppUi.errorText(context);
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: AppUi.raised(context),
+                  shape: BoxShape.circle,
                 ),
-              ],
-            ),
+                child: Icon(Icons.delete_outline_rounded, color: color),
+              ),
+              const SizedBox(width: 16),
+              Text('Delete Day',
+                  style: GoogleFonts.inter(fontSize: 16, color: color)),
+            ],
           ),
-        );
-      }).toList(),
-    );
-  }
-}
-
-class _HoursField extends StatelessWidget {
-  final TextEditingController controller;
-
-  const _HoursField({required this.controller});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return TextField(
-      controller: controller,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))
-      ],
-      style: GoogleFonts.inter(fontSize: 15),
-      decoration: InputDecoration(
-        suffixText: 'hours',
-        suffixStyle: GoogleFonts.inter(
-          fontSize: 13,
-          color: isDark ? AppColors.darkTextSecondary : AppColors.textSecondary,
-        ),
-        hintText: 'e.g. 8.5',
-        hintStyle: GoogleFonts.inter(
-            fontSize: 15,
-            color: isDark ? AppColors.darkTextHint : AppColors.textHint),
-        filled: true,
-        fillColor: isDark ? AppColors.darkSurface : Colors.white,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-              color: isDark ? AppColors.darkDivider : Colors.grey.shade200),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-              color: isDark ? AppColors.darkDivider : Colors.grey.shade200),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
     );
