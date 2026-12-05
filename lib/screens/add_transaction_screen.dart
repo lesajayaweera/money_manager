@@ -1,17 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
-import '../core/constants/app_colors.dart';
-import '../models/transaction_model.dart';
-import '../models/category_model.dart';
-import '../providers/transaction_provider.dart';
-import '../providers/category_provider.dart';
-import '../providers/wallet_provider.dart';
-import 'categories_screen.dart';
-import '../widgets/ui_kit.dart';
+import 'package:provider/provider.dart';
 
+import '../core/utils/currency_formatter.dart';
+import '../models/category_model.dart';
+import '../models/transaction_model.dart';
+import '../providers/category_provider.dart';
+import '../providers/settings_provider.dart';
+import '../providers/transaction_provider.dart';
+import '../providers/wallet_provider.dart';
+import '../widgets/form_rows.dart';
+import '../widgets/ui_kit.dart';
+import 'categories_screen.dart';
+
+/// Add or edit an expense or an income.
+///
+/// Built like the other add screens: a type switch, a big amount in the
+/// chosen currency, then divider rows that open sheets. Save stays disabled
+/// until there is an amount and a category, so nothing has to be reported
+/// after the tap.
 class AddTransactionScreen extends StatefulWidget {
   final TransactionType initialType;
   final TransactionModel? editTransaction;
@@ -35,215 +44,307 @@ class AddTransactionScreen extends StatefulWidget {
 }
 
 class _AddTransactionScreenState extends State<AddTransactionScreen> {
-  final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
+  final _amountFocus = FocusNode();
+  final _noteFocus = FocusNode();
 
-  String? _selectedCategory;
-  String _selectedPaymentMethod = 'Cash';
-  DateTime _selectedDate = DateTime.now();
-  bool _isSaving = false;
   late TransactionType _type;
+  String? _category;
+  String _walletName = '';
+  late DateTime _date;
+  bool _isSaving = false;
 
-  // (Will be dynamically populated in build method)
+  bool get _isEditing => widget.editTransaction != null;
+  bool get _isExpense => _type == TransactionType.expense;
 
   @override
   void initState() {
     super.initState();
     _type = widget.initialType;
+    _date = DateTime.now();
 
-    if (widget.editTransaction != null) {
-      final tx = widget.editTransaction!;
-      _amountController.text = tx.amount.toStringAsFixed(0);
-      _noteController.text = tx.note ?? '';
-      _selectedCategory = tx.category;
-      _selectedDate = tx.date;
+    final tx = widget.editTransaction;
+    if (tx != null) {
       _type = tx.type;
-      _selectedPaymentMethod = tx.walletName;
+      _amountController.text = _plain(tx.amount);
+      _noteController.text = tx.note ?? '';
+      _category = tx.category;
+      _date = tx.date;
+      _walletName = tx.walletName;
     } else {
-      if (widget.initialAmount != null && widget.initialAmount! > 0) {
-        final amt = widget.initialAmount!;
-        _amountController.text = amt == amt.truncateToDouble()
-            ? amt.toInt().toString()
-            : amt.toStringAsFixed(2);
-      }
-      if (widget.initialCategory != null &&
-          widget.initialCategory!.isNotEmpty) {
-        _selectedCategory = widget.initialCategory;
-      }
-      if (widget.initialWalletName != null) {
-        _selectedPaymentMethod = widget.initialWalletName!;
-      }
+      final amt = widget.initialAmount;
+      if (amt != null && amt > 0) _amountController.text = _plain(amt);
+      final cat = widget.initialCategory;
+      if (cat != null && cat.isNotEmpty) _category = cat;
+      _walletName = widget.initialWalletName ?? '';
     }
+
+    _amountController.addListener(_refresh);
+    _noteController.addListener(_refresh);
   }
+
+  void _refresh() => setState(() {});
 
   @override
   void dispose() {
     _amountController.dispose();
     _noteController.dispose();
+    _amountFocus.dispose();
+    _noteFocus.dispose();
     super.dispose();
   }
 
-  List<AppCategory> _getAppCategories(BuildContext context) {
-    final catType = _type == TransactionType.income
-        ? CategoryType.income
-        : CategoryType.expense;
-    return context.watch<CategoryProvider>().categoriesForType(catType);
+  // ── Values ─────────────────────────────────────────────────────────────────
+
+  static DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  static String _plain(double v) =>
+      v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(2);
+
+  double? get _amount {
+    final v = double.tryParse(_amountController.text.trim());
+    return (v == null || v <= 0) ? null : v;
+  }
+
+  CategoryType get _catType =>
+      _isExpense ? CategoryType.expense : CategoryType.income;
+
+  bool get _canSave => _amount != null && _category != null;
+
+  // ── Actions ────────────────────────────────────────────────────────────────
+
+  void _setType(TransactionType t) {
+    if (t == _type) return;
+    setState(() {
+      _type = t;
+      final cats = context.read<CategoryProvider>().categoriesForType(_catType);
+      if (!cats.any((c) => c.name == _category)) _category = null;
+    });
+  }
+
+  Future<void> _pickCategory() async {
+    FocusScope.of(context).unfocus();
+    final cats = context.read<CategoryProvider>().categoriesForType(_catType);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => FormSheet(
+        title: 'Category',
+        child: Flexible(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final c in cats)
+                FormSheetOption(
+                  icon: c.icon,
+                  color: c.color,
+                  title: c.name,
+                  selected: c.name == _category,
+                  onTap: () => Navigator.pop(sheetContext, c.name),
+                ),
+              FormSheetOption(
+                icon: Icons.tune_rounded,
+                color: AppUi.textSecondary(context),
+                title: 'Manage Categories',
+                subtitle: 'Add, rename or hide categories',
+                selected: false,
+                onTap: () => Navigator.pop(sheetContext, ''),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked.isEmpty) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => CategoriesScreen(initialType: _catType)),
+      );
+      if (mounted) setState(() {});
+      return;
+    }
+    setState(() => _category = picked);
+  }
+
+  Future<void> _pickWallet(String symbol) async {
+    FocusScope.of(context).unfocus();
+    final wallets = context.read<WalletProvider>().wallets;
+    if (wallets.isEmpty) return;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => FormSheet(
+        title: 'Account',
+        child: Flexible(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final w in wallets)
+                FormSheetOption(
+                  icon: w.icon,
+                  color: w.color,
+                  title: w.name,
+                  subtitle: CurrencyFormatter.format(w.balance, symbol: symbol),
+                  selected: w.name == _walletName,
+                  onTap: () => Navigator.pop(sheetContext, w.name),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null) return;
+    setState(() => _walletName = picked);
   }
 
   Future<void> _pickDate() async {
+    FocusScope.of(context).unfocus();
+    final now = DateTime.now();
+    final first = DateTime(2020);
+    final initial = _date.isAfter(now)
+        ? now
+        : (_date.isBefore(first) ? first : _date);
     final picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate,
-      firstDate: DateTime(2020),
-      lastDate: DateTime.now(),
-      builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(
-          colorScheme: ColorScheme.light(
-            primary: AppColors.primary,
-            onPrimary: Colors.white,
-          ),
-        ),
-        child: child!,
-      ),
+      initialDate: initial,
+      firstDate: first,
+      lastDate: now,
     );
-    if (picked != null) setState(() => _selectedDate = picked);
+    if (picked == null) return;
+    setState(() {
+      // Keep the time of day so the entry stays in order with others.
+      _date = DateTime(picked.year, picked.month, picked.day, _date.hour,
+          _date.minute, _date.second);
+    });
   }
 
-  // ─── FIXED SAVE METHOD ────────────────────────────────────────────────────
+  void _useNote(String note) {
+    _noteController.value = TextEditingValue(
+      text: note,
+      selection: TextSelection.collapsed(offset: note.length),
+    );
+    FocusScope.of(context).unfocus();
+  }
+
   Future<void> _save() async {
-    // 1. Validate form fields
-    if (!_formKey.currentState!.validate()) return;
-
-    // 2. Validate category selection
-    if (_selectedCategory == null) {
-      _showSnack('Please select a category');
-      return;
-    }
-
-    // 3. Parse amount (guaranteed clean by FilteringTextInputFormatter)
-    final amountText = _amountController.text.trim();
-    final amount = double.tryParse(amountText);
-    if (amount == null || amount <= 0) {
-      _showSnack('Please enter a valid amount');
-      return;
-    }
-
+    final amount = _amount;
+    final category = _category;
+    if (amount == null || category == null || _isSaving) return;
+    FocusScope.of(context).unfocus();
     setState(() => _isSaving = true);
+
+    final provider = context.read<TransactionProvider>();
+    final wallets = context.read<WalletProvider>();
+    final old = widget.editTransaction;
+    final note = _noteController.text.trim();
 
     try {
       final tx = TransactionModel(
-        id: widget.editTransaction?.id,
-        title: _selectedCategory!,
+        id: old?.id,
+        title: category,
         amount: amount,
         type: _type,
-        category: _selectedCategory!,
-        date: DateTime(
-          _selectedDate.year,
-          _selectedDate.month,
-          _selectedDate.day,
-          DateTime.now().hour,
-          DateTime.now().minute,
-        ),
-        note: _noteController.text.trim().isEmpty
-            ? null
-            : _noteController.text.trim(),
-        walletName: _selectedPaymentMethod,
+        category: category,
+        date: _date,
+        note: note.isEmpty ? null : note,
+        walletName: _walletName,
         // Keep the source SMS when editing an auto-captured transaction.
-        smsBody: widget.editTransaction?.smsBody,
+        smsBody: old?.smsBody,
       );
 
-      final provider = context.read<TransactionProvider>();
-      final walletProvider = context.read<WalletProvider>();
-
-      if (widget.editTransaction != null) {
+      if (old != null) {
         await provider.updateTransaction(tx);
-
-        // Update wallet balance by difference
-        try {
-          final wallet = walletProvider.wallets
-              .firstWhere((w) => w.name == _selectedPaymentMethod);
-          final diff = amount - widget.editTransaction!.amount;
-          if (diff != 0) {
-            final newBalance = _type == TransactionType.income
-                ? wallet.balance + diff
-                : wallet.balance - diff;
-            await walletProvider
-                .updateWallet(wallet.copyWith(balance: newBalance));
-          }
-        } catch (_) {}
+        // Take the old amount back out of its account, then apply the new
+        // one, so changing the account or the type moves the money too.
+        await _applyToWallet(wallets, old.walletName, old.type, -old.amount);
+        await _applyToWallet(wallets, _walletName, _type, amount);
       } else {
         await provider.addTransaction(tx);
-
-        // Update wallet balance
-        try {
-          final wallet = walletProvider.wallets
-              .firstWhere((w) => w.name == _selectedPaymentMethod);
-          final newBalance = _type == TransactionType.income
-              ? wallet.balance + amount
-              : wallet.balance - amount;
-          await walletProvider
-              .updateWallet(wallet.copyWith(balance: newBalance));
-        } catch (_) {}
+        await _applyToWallet(wallets, _walletName, _type, amount);
       }
 
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
-      if (mounted) {
-        _showSnack('Error saving: ${e.toString()}');
-        setState(() => _isSaving = false);
-      }
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        behavior: SnackBarBehavior.floating,
+        content: Text("Couldn't save this transaction. $e",
+            style: GoogleFonts.inter(fontSize: 14)),
+      ));
     }
   }
 
-  void _showSnack(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message,
-            style: GoogleFonts.inter(fontSize: 14, color: Colors.white)),
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        backgroundColor: AppColors.expense,
-      ),
-    );
+  /// Adds [amount] to the account as income, or takes it out as an expense.
+  /// A negative amount undoes an earlier one.
+  static Future<void> _applyToWallet(WalletProvider wallets, String name,
+      TransactionType type, double amount) async {
+    if (name.isEmpty || amount == 0) return;
+    final i = wallets.wallets.indexWhere((w) => w.name == name);
+    if (i < 0) return;
+    final w = wallets.wallets[i];
+    final change = type == TransactionType.income ? amount : -amount;
+    await wallets.updateWallet(w.copyWith(balance: w.balance + change));
   }
+
+  // ── Labels ─────────────────────────────────────────────────────────────────
+
+  static String _dayLabel(DateTime d) {
+    final diff = _dayOnly(d).difference(_dayOnly(DateTime.now())).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == -1) return 'Yesterday';
+    return DateFormat('EEE, d MMM yyyy').format(d);
+  }
+
+  String get _heroCaption {
+    final c = _category;
+    if (c == null) {
+      return _isExpense ? 'How much did you spend?' : 'How much came in?';
+    }
+    return _isExpense ? 'Spent on $c' : 'Income from $c';
+  }
+
+  String get _title {
+    if (_isEditing) return _isExpense ? 'Edit Expense' : 'Edit Income';
+    return _isExpense ? 'Add Expense' : 'Add Income';
+  }
+
+  // ── Build ──────────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    final isExpense = _type == TransactionType.expense;
-    final isEditing = widget.editTransaction != null;
-
+    final symbol = context.watch<SettingsProvider>().currencySymbol;
     final wallets = context.watch<WalletProvider>().wallets;
-    final List<_PayMethod> payMethods =
-        wallets.map((w) => _PayMethod(w.name, w.icon, w.color)).toList();
+    final categories =
+        context.watch<CategoryProvider>().categoriesForType(_catType);
+    final divider =
+        Divider(height: 1, thickness: 1, color: AppUi.border(context));
 
-    final suggestions = context
+    // Fall back to the first account when the chosen one no longer exists.
+    if (wallets.isEmpty) {
+      _walletName = '';
+    } else if (!wallets.any((w) => w.name == _walletName)) {
+      _walletName = wallets.first.name;
+    }
+
+    AppCategory? category;
+    for (final c in categories) {
+      if (c.name == _category) category = c;
+    }
+
+    final notes = context
         .read<TransactionProvider>()
         .allTransactions
         .where((t) => t.type == _type)
-        .map((t) => t.note)
-        .where((n) => n != null && n.trim().isNotEmpty)
-        .map((n) => n!.trim())
+        .map((t) => t.note?.trim() ?? '')
+        .where((n) => n.isNotEmpty)
         .toSet()
         .toList();
-
-    // Ensure selected payment method is valid
-    if (payMethods.isEmpty) {
-      _selectedPaymentMethod = '';
-    } else if (!payMethods.any((m) => m.name == _selectedPaymentMethod)) {
-      _selectedPaymentMethod = payMethods.first.name;
-    }
-
-    // Ensure selected category is valid for the current transaction type
-    final currentCategories = _getAppCategories(context);
-    if (_selectedCategory != null &&
-        !currentCategories.any((c) => c.name == _selectedCategory)) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) setState(() => _selectedCategory = null);
-      });
-    }
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -251,131 +352,244 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          style: AppUi.roundIconStyle(context),
-          icon: Icon(Icons.chevron_left_rounded,
-              color: Theme.of(context).textTheme.titleLarge?.color ??
-                  Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
+        leadingWidth: 64,
+        leading: Center(child: roundBackButton(context)),
         title: Text(
-          isEditing
-              ? (isExpense ? 'Edit Expense' : 'Edit Income')
-              : (isExpense ? 'Add Expense' : 'Add Income'),
+          _title,
           style: GoogleFonts.inter(
             fontSize: 18,
             fontWeight: FontWeight.w600,
-            color:
-                Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
+            color: AppUi.textPrimary(context),
           ),
         ),
         centerTitle: true,
       ),
-      body: Form(
-        key: _formKey,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Amount
-              const _Label('Amount (Rs.)'),
-              const SizedBox(height: 8),
-              _AmountField(controller: _amountController),
-              const SizedBox(height: 20),
+      body: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
+          if (!_isEditing)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+              child: FormSegmented<TransactionType>(
+                options: const [
+                  (TransactionType.expense, 'Expense'),
+                  (TransactionType.income, 'Income'),
+                ],
+                selected: _type,
+                onChanged: _setType,
+              ),
+            ),
+          _AmountHero(
+            symbol: symbol,
+            controller: _amountController,
+            focusNode: _amountFocus,
+            autofocus: !_isEditing && widget.initialAmount == null,
+            caption: _heroCaption,
+          ),
+          divider,
+          _CategoryRow(
+            category: category,
+            fallbackName: _category,
+            onTap: _pickCategory,
+          ),
+          divider,
+          FormPickerRow(
+            leading: Icons.calendar_today_rounded,
+            label: 'Date',
+            value: _dayLabel(_date),
+            onTap: _pickDate,
+          ),
+          divider,
+          FormPickerRow(
+            leading: Icons.account_balance_wallet_rounded,
+            label: _isExpense ? 'Paid from' : 'Paid into',
+            value: _walletName.isEmpty ? 'No accounts yet' : _walletName,
+            muted: _walletName.isEmpty,
+            onTap: () => _pickWallet(symbol),
+          ),
+          if (_walletName.isEmpty)
+            const FormHintText(
+                'Add an account from the Accounts tab to track its balance',
+                padding: EdgeInsets.fromLTRB(20, 0, 20, 16)),
+          divider,
+          _NoteRow(
+            controller: _noteController,
+            focusNode: _noteFocus,
+            hint: _isExpense
+                ? 'What was it for? (optional)'
+                : 'Where did it come from? (optional)',
+          ),
+          _NoteSuggestions(
+            notes: notes,
+            query: _noteController.text.trim(),
+            onPick: _useNote,
+          ),
+          divider,
+          const SizedBox(height: 24),
+        ],
+      ),
+      bottomNavigationBar: FormSaveButton(
+        label: _isEditing
+            ? 'Save Changes'
+            : (_isExpense ? 'Save Expense' : 'Save Income'),
+        enabled: _canSave,
+        busy: _isSaving,
+        onPressed: _save,
+      ),
+    );
+  }
+}
 
-              // Category
-              _Label(isExpense ? 'Category' : 'Source / Category'),
-              const SizedBox(height: 8),
-              _CategoryDropdown(
-                categories: currentCategories,
-                selectedCategory:
-                    currentCategories.any((c) => c.name == _selectedCategory)
-                        ? _selectedCategory
-                        : null,
-                onChanged: (val) => setState(() => _selectedCategory = val),
-                onManage: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => CategoriesScreen(
-                        initialType: isExpense
-                            ? CategoryType.expense
-                            : CategoryType.income,
+// ── Rows ────────────────────────────────────────────────────────────────────
+
+class _AmountHero extends StatelessWidget {
+  final String symbol;
+  final TextEditingController controller;
+  final FocusNode focusNode;
+  final bool autofocus;
+  final String caption;
+
+  const _AmountHero({
+    required this.symbol,
+    required this.controller,
+    required this.focusNode,
+    required this.autofocus,
+    required this.caption,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final big = GoogleFonts.inter(
+      fontSize: 56,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -1.5,
+      color: AppUi.textPrimary(context),
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: focusNode.requestFocus,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 32, 24, 32),
+        child: Column(
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                ExcludeSemantics(
+                  child: Text(symbol,
+                      style: big.copyWith(color: AppUi.textHint(context))),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: IntrinsicWidth(
+                    child: Semantics(
+                      label: 'Amount in $symbol',
+                      child: TextField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        autofocus: autofocus,
+                        style: big,
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
+                        textInputAction: TextInputAction.done,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*\.?\d{0,2}')),
+                          LengthLimitingTextInputFormatter(12),
+                        ],
+                        decoration: bareInput(
+                            hintText: '0',
+                            hintStyle:
+                                big.copyWith(color: AppUi.textHint(context))),
                       ),
                     ),
-                  );
-                  setState(() {});
-                },
-              ),
-              const SizedBox(height: 20),
-
-              // Date
-              const _Label('Date'),
-              const SizedBox(height: 8),
-              _DatePickerField(
-                selectedDate: _selectedDate,
-                onTap: _pickDate,
-              ),
-              const SizedBox(height: 20),
-
-              // Account Type
-              const _Label('Payment Method'),
-              const SizedBox(height: 8),
-              _PaymentMethodDropdown(
-                payMethods: payMethods,
-                selected: _selectedPaymentMethod,
-                onChanged: (val) =>
-                    setState(() => _selectedPaymentMethod = val),
-              ),
-              const SizedBox(height: 20),
-
-              // Note
-              const _Label('Note (Optional)'),
-              const SizedBox(height: 8),
-              _NoteField(
-                controller: _noteController,
-                suggestions: suggestions,
-                hint:
-                    isExpense ? 'e.g. Lunch at restaurant' : 'e.g. May salary',
-              ),
-              const SizedBox(height: 36),
-
-              // Save button
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: ElevatedButton(
-                  onPressed: _isSaving ? null : _save,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    disabledBackgroundColor:
-                        AppColors.primary.withValues(alpha: 0.6),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
                   ),
-                  child: _isSaving
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Text(
-                          isExpense ? 'Save Expense' : 'Save Income',
-                          style: GoogleFonts.inter(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              caption,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                  fontSize: 15, color: AppUi.textSecondary(context)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Category picker row. Once chosen, the round icon takes the category's
+/// own icon and colour, the one place colour appears on this form.
+class _CategoryRow extends StatelessWidget {
+  final AppCategory? category;
+  final String? fallbackName;
+  final VoidCallback onTap;
+
+  const _CategoryRow({
+    required this.category,
+    required this.fallbackName,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = category;
+    final name = c?.name ?? fallbackName;
+    return Semantics(
+      button: true,
+      label: 'Category, ${name ?? 'not chosen'}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Row(
+            children: [
+              if (c == null)
+                const FormRowIcon(Icons.category_rounded)
+              else
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: c.color.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(c.icon, color: c.color, size: 24),
+                ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Category',
+                        style: GoogleFonts.inter(
+                            fontSize: 14, color: AppUi.textSecondary(context))),
+                    const SizedBox(height: 2),
+                    Text(
+                      name ?? 'Choose a category',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 18,
+                        color: name == null
+                            ? AppUi.textHint(context)
+                            : AppUi.textPrimary(context),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 24),
+              Icon(Icons.unfold_more_rounded,
+                  color: AppUi.textSecondary(context)),
             ],
           ),
         ),
@@ -384,458 +598,84 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
   }
 }
 
-// ─── Helper Widgets ───────────────────────────────────────────────────────────
-
-class _PayMethod {
-  final String name;
-  final IconData icon;
-  final Color color;
-  const _PayMethod(this.name, this.icon, this.color);
-}
-
-class _Label extends StatelessWidget {
-  final String text;
-  const _Label(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: GoogleFonts.inter(
-        fontSize: 14,
-        fontWeight: FontWeight.w500,
-        color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-      ),
-    );
-  }
-}
-
-class _AmountField extends StatelessWidget {
+class _NoteRow extends StatelessWidget {
   final TextEditingController controller;
-  const _AmountField({required this.controller});
-
-  @override
-  Widget build(BuildContext context) {
-    return TextFormField(
-      controller: controller,
-      keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      style: GoogleFonts.inter(
-        fontSize: 18,
-        fontWeight: FontWeight.w500,
-        color: Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-      ),
-      decoration: InputDecoration(
-        hintText: '0',
-        hintStyle: GoogleFonts.inter(
-            fontSize: 18,
-            color:
-                Theme.of(context).textTheme.bodySmall?.color ?? Colors.white),
-        filled: true,
-        fillColor: Theme.of(context).colorScheme.surface,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: Theme.of(context).dividerColor),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: AppColors.primary, width: 1.5),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.expense),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: AppColors.expense, width: 1.5),
-        ),
-      ),
-      validator: (v) {
-        if (v == null || v.trim().isEmpty) return 'Enter an amount';
-        return null;
-      },
-    );
-  }
-}
-
-class _CategoryDropdown extends StatelessWidget {
-  final List<AppCategory> categories;
-  final String? selectedCategory;
-  final ValueChanged<String?> onChanged;
-  final VoidCallback? onManage;
-
-  const _CategoryDropdown({
-    required this.categories,
-    required this.selectedCategory,
-    required this.onChanged,
-    this.onManage,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: selectedCategory,
-          isExpanded: true,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          icon: Icon(Icons.keyboard_arrow_down_rounded,
-              color: Theme.of(context).textTheme.bodyMedium?.color ??
-                  Colors.white),
-          hint: Text(
-            'Select category',
-            style: GoogleFonts.inter(
-                fontSize: 15,
-                color: Theme.of(context).textTheme.bodySmall?.color ??
-                    Colors.white),
-          ),
-          dropdownColor: Theme.of(context).colorScheme.surface,
-          selectedItemBuilder: (_) => [
-            ...categories.map((cat) => _CatRow(cat: cat, isSelected: true)),
-            // Dummy entry for the '__manage__' item to keep list lengths equal
-            const SizedBox.shrink(),
-          ],
-          items: [
-            ...categories.map((cat) => DropdownMenuItem<String>(
-                  value: cat.name,
-                  child: _CatRow(cat: cat, isSelected: false),
-                )),
-            if (onManage != null)
-              DropdownMenuItem<String>(
-                value: '__manage__',
-                child: Row(
-                  children: [
-                    Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                          color: Theme.of(context).brightness == Brightness.dark
-                              ? AppColors.darkPrimarySurface
-                              : AppColors.primarySurface,
-                          shape: BoxShape.circle),
-                      child: Icon(Icons.settings_rounded,
-                          color: AppColors.primary, size: 17),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Manage Categories',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.primary),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-          onChanged: (val) {
-            if (val == '__manage__') {
-              onManage?.call();
-            } else {
-              onChanged(val);
-            }
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _CatRow extends StatelessWidget {
-  final AppCategory cat;
-  final bool isSelected;
-  const _CatRow({required this.cat, required this.isSelected});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration: BoxDecoration(
-              color: cat.color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8)),
-          child: Icon(cat.icon, color: cat.color, size: 17),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            cat.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: 15,
-              fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
-              color:
-                  Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PaymentMethodDropdown extends StatelessWidget {
-  final List<_PayMethod> payMethods;
-  final String selected;
-  final ValueChanged<String> onChanged;
-
-  const _PaymentMethodDropdown({
-    required this.payMethods,
-    required this.selected,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Theme.of(context).dividerColor),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: selected,
-          isExpanded: true,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          icon: Icon(Icons.keyboard_arrow_down_rounded,
-              color: Theme.of(context).textTheme.bodyMedium?.color ??
-                  Colors.white),
-          dropdownColor: Theme.of(context).colorScheme.surface,
-          selectedItemBuilder: (_) => payMethods
-              .map((m) => _PayRow(method: m, isSelected: true))
-              .toList(),
-          items: payMethods
-              .map((m) => DropdownMenuItem<String>(
-                    value: m.name,
-                    child: _PayRow(method: m, isSelected: false),
-                  ))
-              .toList(),
-          onChanged: (val) {
-            if (val != null) onChanged(val);
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class _PayRow extends StatelessWidget {
-  final _PayMethod method;
-  final bool isSelected;
-  const _PayRow({required this.method, required this.isSelected});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 34,
-          height: 34,
-          decoration:
-              BoxDecoration(color: method.color, shape: BoxShape.circle),
-          child: Icon(method.icon, color: Colors.white, size: 17),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            method.name,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: 15,
-              fontWeight: isSelected ? FontWeight.w500 : FontWeight.w400,
-              color:
-                  Theme.of(context).textTheme.titleLarge?.color ?? Colors.white,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DatePickerField extends StatelessWidget {
-  final DateTime selectedDate;
-  final VoidCallback onTap;
-  const _DatePickerField({required this.selectedDate, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: Theme.of(context).dividerColor),
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.calendar_month_outlined,
-                color: Theme.of(context).textTheme.bodyMedium?.color ??
-                    Colors.white,
-                size: 20),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                DateFormat('d MMM yyyy').format(selectedDate),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: 15,
-                  color: Theme.of(context).textTheme.titleLarge?.color ??
-                      Colors.white,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _NoteField extends StatefulWidget {
-  final TextEditingController controller;
+  final FocusNode focusNode;
   final String hint;
-  final List<String> suggestions;
-  const _NoteField(
-      {required this.controller,
-      required this.hint,
-      required this.suggestions});
 
-  @override
-  State<_NoteField> createState() => _NoteFieldState();
-}
-
-class _NoteFieldState extends State<_NoteField> {
-  late final FocusNode _focusNode;
-
-  @override
-  void initState() {
-    super.initState();
-    _focusNode = FocusNode();
-  }
-
-  @override
-  void dispose() {
-    _focusNode.dispose();
-    super.dispose();
-  }
+  const _NoteRow({
+    required this.controller,
+    required this.focusNode,
+    required this.hint,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => RawAutocomplete<String>(
-        textEditingController: widget.controller,
-        focusNode: _focusNode,
-        optionsBuilder: (TextEditingValue textEditingValue) {
-          if (textEditingValue.text.isEmpty) {
-            return const Iterable<String>.empty();
-          }
-          return widget.suggestions.where((String option) {
-            return option
-                .toLowerCase()
-                .contains(textEditingValue.text.toLowerCase());
-          });
-        },
-        fieldViewBuilder: (BuildContext context,
-            TextEditingController textEditingController,
-            FocusNode focusNode,
-            VoidCallback onFieldSubmitted) {
-          return TextFormField(
-            controller: textEditingController,
-            focusNode: focusNode,
-            maxLines: 4,
-            minLines: 1,
-            style: GoogleFonts.inter(
-                fontSize: 15,
-                color: Theme.of(context).textTheme.titleLarge?.color ??
-                    Colors.white),
-            decoration: InputDecoration(
-              hintText: widget.hint,
-              hintStyle: GoogleFonts.inter(
-                  color: Theme.of(context).textTheme.bodySmall?.color ??
-                      Colors.white,
-                  fontSize: 14),
-              filled: true,
-              fillColor: Theme.of(context).colorScheme.surface,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Theme.of(context).dividerColor),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: Theme.of(context).dividerColor),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: AppColors.primary, width: 1.5),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Row(
+        children: [
+          const FormRowIcon(Icons.notes_rounded),
+          const SizedBox(width: 16),
+          Expanded(
+            child: TextField(
+              controller: controller,
+              focusNode: focusNode,
+              maxLength: 120,
+              maxLines: null,
+              textCapitalization: TextCapitalization.sentences,
+              style: GoogleFonts.inter(
+                  fontSize: 16, color: AppUi.textPrimary(context)),
+              decoration: bareInput(
+                counterText: '',
+                hintText: hint,
+                hintStyle: GoogleFonts.inter(
+                    fontSize: 16, color: AppUi.textHint(context)),
               ),
             ),
-          );
-        },
-        optionsViewBuilder: (BuildContext context,
-            AutocompleteOnSelected<String> onSelected,
-            Iterable<String> options) {
-          return Align(
-            alignment: Alignment.topLeft,
-            child: Material(
-              elevation: 4.0,
-              borderRadius: BorderRadius.circular(10),
-              color: Theme.of(context).colorScheme.surface,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                    maxHeight: 200, maxWidth: constraints.maxWidth),
-                child: ListView.builder(
-                  padding: EdgeInsets.zero,
-                  shrinkWrap: true,
-                  itemCount: options.length,
-                  itemBuilder: (BuildContext context, int index) {
-                    final String option = options.elementAt(index);
-                    return InkWell(
-                      onTap: () {
-                        onSelected(option);
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Text(option,
-                            style: GoogleFonts.inter(
-                                color: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.color ??
-                                    Colors.white)),
-                      ),
-                    );
-                  },
-                ),
-              ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Earlier notes that match what is being typed, as one-tap choices.
+class _NoteSuggestions extends StatelessWidget {
+  final List<String> notes;
+  final String query;
+  final ValueChanged<String> onPick;
+
+  const _NoteSuggestions({
+    required this.notes,
+    required this.query,
+    required this.onPick,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final q = query.toLowerCase();
+    if (q.isEmpty || notes.any((n) => n.toLowerCase() == q)) {
+      return const SizedBox.shrink();
+    }
+    final matches =
+        notes.where((n) => n.toLowerCase().contains(q)).take(6).toList();
+    if (matches.isEmpty) return const SizedBox.shrink();
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+      child: Row(
+        children: [
+          for (final n in matches) ...[
+            FormPill(
+              label: n,
+              icon: Icons.history_rounded,
+              selected: false,
+              onTap: () => onPick(n),
             ),
-          );
-        },
+            const SizedBox(width: 8),
+          ],
+        ],
       ),
     );
   }

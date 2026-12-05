@@ -1,15 +1,22 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
 import '../models/lend_borrow_model.dart';
+import '../models/wallet_model.dart';
 import '../providers/lend_borrow_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../widgets/form_rows.dart';
 import '../widgets/ui_kit.dart';
+import 'lend_borrow_detail_screen.dart';
+import 'wallet_detail_screen.dart';
 
+/// Net worth: what you have in your accounts, minus what you owe, laid out
+/// like the two sides of a passbook.
 class FinancialOverviewScreen extends StatefulWidget {
   const FinancialOverviewScreen({super.key});
 
@@ -18,532 +25,267 @@ class FinancialOverviewScreen extends StatefulWidget {
       _FinancialOverviewScreenState();
 }
 
-class _FinancialOverviewScreenState extends State<FinancialOverviewScreen>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _chartAnimCtrl;
-  late Animation<double> _chartAnim;
+TextStyle _figure(BuildContext context, double size,
+        {FontWeight weight = FontWeight.w600, Color? color}) =>
+    GoogleFonts.inter(
+      fontSize: size,
+      fontWeight: weight,
+      color: color ?? AppUi.textPrimary(context),
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
 
-  final List<String> _periods = ['This month', 'Last month', 'This year'];
-  int _selectedPeriod = 0;
+/// The "owe" side of the bar: the expense red, a little softer on dark.
+Color _oweColor(BuildContext context) => AppUi.isDark(context)
+    ? AppColors.expense.withValues(alpha: 0.85)
+    : AppColors.expense;
 
+/// One line on either side of the sheet.
+class _Line {
+  final String name;
+  final String detail;
+  final double amount;
+  final IconData icon;
+  final Color color;
+  final bool late;
+  final VoidCallback onTap;
+
+  const _Line({
+    required this.name,
+    required this.detail,
+    required this.amount,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+    this.late = false,
+  });
+}
+
+class _FinancialOverviewScreenState extends State<FinancialOverviewScreen> {
   @override
   void initState() {
     super.initState();
-    _chartAnimCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 900),
-    );
-    _chartAnim = CurvedAnimation(
-      parent: _chartAnimCtrl,
-      curve: Curves.easeOutCubic,
-    );
-    _chartAnimCtrl.forward();
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<WalletProvider>().loadWallets();
       context.read<LendBorrowProvider>().loadEntries();
     });
   }
 
-  @override
-  void dispose() {
-    _chartAnimCtrl.dispose();
-    super.dispose();
-  }
+  void _open(Widget screen) =>
+      Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textPrimary =
-        Theme.of(context).textTheme.titleLarge?.color ?? Colors.white;
-    final textSecondary =
-        Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey;
+    final wallets = context.watch<WalletProvider>().wallets;
+    final loans = context.watch<LendBorrowProvider>().borrowedEntries;
+    final symbol = context.watch<SettingsProvider>().currencySymbol;
+    String money(double v) => CurrencyFormatter.format(v, symbol: symbol);
 
-    return Consumer3<WalletProvider, LendBorrowProvider, SettingsProvider>(
-      builder: (context, walletProvider, lbProvider, settings, _) {
-        final totalAssets = walletProvider.totalBalance;
-        final totalLiabilities = lbProvider.borrowedEntries
-            .where((e) => e.effectiveStatus != LendBorrowStatus.paid)
-            .fold(
-                0.0,
-                (s, e) =>
-                    s + (e.amount - e.accumulatedAmount).clamp(0, double.infinity));
+    final counted = wallets.where((w) => w.includeInTotal).toList();
 
-        final netWorth = totalAssets - totalLiabilities;
-        final sym = settings.currencySymbol;
+    // Accounts in credit are yours; an account below zero (an overdrawn
+    // account or a card balance) is money owed. Net worth is the same sum
+    // either way.
+    final own = <_Line>[
+      for (final w in counted.where((w) => w.balance >= 0))
+        _Line(
+          name: w.name,
+          detail: w.bankLabel ?? w.type.displayName,
+          amount: w.balance,
+          icon: w.icon,
+          color: w.color,
+          onTap: () => _open(WalletDetailScreen(wallet: w)),
+        ),
+    ]..sort((a, b) => b.amount.compareTo(a.amount));
 
-        final totalForPercent = totalAssets + totalLiabilities;
-        final assetsPercent =
-            totalForPercent == 0 ? 1.0 : totalAssets / totalForPercent;
-        final liabPercent = 1.0 - assetsPercent;
-
-        final financialStatus = netWorth >= 0 ? 'Healthy' : 'Deficit';
-        final statusColor =
-            netWorth >= 0 ? AppColors.income : AppColors.expense;
-
-        return Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          appBar: AppBar(
-            backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-            elevation: 0,
-            scrolledUnderElevation: 0,
-            leading: IconButton(
-              style: AppUi.roundIconStyle(context),
-              icon: Icon(Icons.chevron_left_rounded, color: textPrimary),
-              onPressed: () => Navigator.pop(context),
-            ),
-            title: Text(
-              'Financial Overview',
-              style: GoogleFonts.inter(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: textPrimary,
-              ),
-            ),
-            centerTitle: true,
-            actions: [
-              Container(
-                margin: const EdgeInsets.only(right: 12),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkSurface2 : AppColors.background,
-                  shape: BoxShape.circle,
-                ),
-                child: IconButton(
-                  icon: Icon(Icons.ios_share_outlined,
-                      color: textSecondary, size: 20),
-                  onPressed: () {},
-                ),
-              ),
-            ],
+    final owe = <_Line>[
+      for (final w in counted.where((w) => w.balance < 0))
+        _Line(
+          name: w.name,
+          detail: '${w.bankLabel ?? w.type.displayName} · below zero',
+          amount: -w.balance,
+          icon: w.icon,
+          color: w.color,
+          onTap: () => _open(WalletDetailScreen(wallet: w)),
+        ),
+      for (final e in loans.where(
+          (e) => e.effectiveStatus != LendBorrowStatus.paid))
+        if (e.amount - e.accumulatedAmount > 0)
+          _Line(
+            name: e.personName,
+            detail: e.effectiveStatus == LendBorrowStatus.overdue
+                ? 'Borrowed · was due ${DateFormat('d MMM').format(e.dueDate)}'
+                : 'Borrowed · due ${DateFormat('d MMM').format(e.dueDate)}',
+            amount: e.amount - e.accumulatedAmount,
+            icon: Icons.person_outline_rounded,
+            color: AppColors.catOther,
+            late: e.effectiveStatus == LendBorrowStatus.overdue,
+            onTap: () => _open(LendBorrowDetailScreen(entry: e)),
           ),
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+    ]..sort((a, b) => b.amount.compareTo(a.amount));
+
+    final ownTotal = own.fold(0.0, (s, l) => s + l.amount);
+    final oweTotal = owe.fold(0.0, (s, l) => s + l.amount);
+    final net = ownTotal - oweTotal;
+
+    final summary = ownTotal == 0 && oweTotal == 0
+        ? 'Add an account to see what you\'re worth'
+        : net >= 0
+            ? 'You have ${money(net)} more than you owe'
+            : 'You owe ${money(-net)} more than you have';
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      appBar: AppBar(
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        leadingWidth: 64,
+        leading: Center(child: roundBackButton(context)),
+        title: Text(
+          'Net Worth',
+          style: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppUi.textPrimary(context),
+          ),
+        ),
+        centerTitle: true,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+        children: [
+          // ── Figure ──────────────────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Net Worth Card
-                _NetWorthCard(
-                  netWorth: netWorth,
-                  currencySymbol: sym,
-                  financialStatus: financialStatus,
-                  statusColor: statusColor,
-                  isDark: isDark,
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                  selectedPeriod: _selectedPeriod,
-                  periods: _periods,
-                  onPeriodTap: () => _showPeriodPicker(context),
+                Text(
+                  'Net worth',
+                  style: GoogleFonts.inter(
+                      fontSize: 15, color: AppUi.textSecondary(context)),
                 ),
-                const SizedBox(height: 16),
-
-                // Assets + Liabilities mini cards
-                Row(
-                  children: [
-                    Expanded(
-                      child: _SummaryCard(
-                        label: 'TOTAL ASSETS',
-                        amount: totalAssets,
-                        symbol: sym,
-                        color: AppColors.primary,
-                        isDark: isDark,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _SummaryCard(
-                        label: 'TOTAL LIABILITIES',
-                        amount: totalLiabilities,
-                        symbol: sym,
-                        color: AppColors.expense,
-                        isDark: isDark,
-                      ),
-                    ),
-                  ],
+                const SizedBox(height: 4),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(money(net), style: _figure(context, 40)),
                 ),
-                const SizedBox(height: 28),
-
-                // Balance Sheet heading
-                Row(
-                  children: [
-                    Container(
-                      width: 4,
-                      height: 18,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'BALANCE SHEET',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.4,
-                        color: textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-
-                // Assets breakdown
-                _BalanceSheetCard(
-                  label: 'TOTAL ASSETS',
-                  total: totalAssets,
-                  symbol: sym,
-                  iconColor: AppColors.primary,
-                  icon: Icons.account_balance_wallet_rounded,
-                  isDark: isDark,
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                  items: walletProvider.wallets
-                      .where((w) => w.includeInTotal)
-                      .map((w) => _BalanceItem(
-                            icon: w.icon,
-                            label: w.name,
-                            amount: w.balance,
-                            color: w.color,
-                          ))
-                      .toList(),
-                ),
-                const SizedBox(height: 12),
-
-                // Liabilities breakdown
-                _BalanceSheetCard(
-                  label: 'TOTAL LIABILITIES',
-                  total: totalLiabilities,
-                  symbol: sym,
-                  iconColor: AppColors.expense,
-                  icon: Icons.account_balance_rounded,
-                  isDark: isDark,
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                  items: lbProvider.borrowedEntries
-                      .where((e) => e.effectiveStatus != LendBorrowStatus.paid)
-                      .map((e) => _BalanceItem(
-                            icon: Icons.person_rounded,
-                            label: e.personName,
-                            amount: (e.amount - e.accumulatedAmount)
-                                .clamp(0, double.infinity),
-                            color: AppColors.expense,
-                          ))
-                      .toList(),
-                ),
-                const SizedBox(height: 24),
-
-                // Donut chart card
-                AnimatedBuilder(
-                  animation: _chartAnim,
-                  builder: (context, _) => _DonutChartCard(
-                    assetsAmount: totalAssets,
-                    liabilitiesAmount: totalLiabilities,
-                    assetsPercent: assetsPercent,
-                    liabPercent: liabPercent,
-                    symbol: sym,
-                    isDark: isDark,
-                    textPrimary: textPrimary,
-                    textSecondary: textSecondary,
-                    progress: _chartAnim.value,
+                const SizedBox(height: 4),
+                Text(
+                  summary,
+                  style: GoogleFonts.inter(
+                    fontSize: 15,
+                    height: 1.4,
+                    color: AppUi.textSecondary(context),
+                    fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
-                const SizedBox(height: 16),
               ],
             ),
           ),
-        );
-      },
-    );
-  }
-
-  void _showPeriodPicker(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-        child: SafeArea(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Theme.of(context).dividerColor,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Select Period',
-                style: GoogleFonts.inter(
-                    fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 12),
-              ..._periods.asMap().entries.map((entry) {
-                final isSelected = entry.key == _selectedPeriod;
-                return ListTile(
-                  title: Text(entry.value,
-                      style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
-                  trailing: isSelected
-                      ? Icon(Icons.check_rounded, color: AppColors.primary)
-                      : null,
-                  onTap: () {
-                    setState(() => _selectedPeriod = entry.key);
-                    Navigator.pop(context);
-                  },
-                );
-              }),
-            ],
+          const SizedBox(height: 24),
+          _SplitCard(
+            ownTotal: ownTotal,
+            oweTotal: oweTotal,
+            money: money,
           ),
-        ),
+
+          // ── What you have ───────────────────────────────────────────────
+          _SideHeader(
+            title: 'What you have',
+            count: own.length,
+            noun: ('account', 'accounts'),
+          ),
+          if (own.isEmpty)
+            const _EmptyLine('No accounts counted in your total')
+          else
+            _LinesCard(lines: own, total: ownTotal, money: money),
+
+          // ── What you owe ────────────────────────────────────────────────
+          _SideHeader(
+            title: 'What you owe',
+            count: owe.length,
+            noun: ('item', 'items'),
+          ),
+          if (owe.isEmpty)
+            const _EmptyLine('Nothing to pay back')
+          else
+            _LinesCard(
+              lines: owe,
+              total: oweTotal,
+              money: money,
+              oweSide: true,
+            ),
+
+          const FormHintText(
+            'Accounts you leave out of your total aren\'t counted. Money '
+            'you lent counts once it\'s paid back into an account.',
+            padding: EdgeInsets.fromLTRB(4, 16, 4, 0),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ─── Net Worth Card ────────────────────────────────────────────────────────────
+// ─── The two sides as one bar ────────────────────────────────────────────────
 
-class _NetWorthCard extends StatelessWidget {
-  final double netWorth;
-  final String currencySymbol;
-  final String financialStatus;
-  final Color statusColor;
-  final bool isDark;
-  final Color textPrimary;
-  final Color textSecondary;
-  final int selectedPeriod;
-  final List<String> periods;
-  final VoidCallback onPeriodTap;
+class _SplitCard extends StatelessWidget {
+  final double ownTotal;
+  final double oweTotal;
+  final String Function(double) money;
 
-  const _NetWorthCard({
-    required this.netWorth,
-    required this.currencySymbol,
-    required this.financialStatus,
-    required this.statusColor,
-    required this.isDark,
-    required this.textPrimary,
-    required this.textSecondary,
-    required this.selectedPeriod,
-    required this.periods,
-    required this.onPeriodTap,
+  const _SplitCard({
+    required this.ownTotal,
+    required this.oweTotal,
+    required this.money,
   });
 
   @override
   Widget build(BuildContext context) {
+    final sum = ownTotal + oweTotal;
+    final ownShare = sum == 0 ? 0.0 : ownTotal / sum;
+
     return Container(
-      width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: AppUi.cardDecoration(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Semantics(
+            label: sum == 0
+                ? 'Nothing recorded yet'
+                : '${(ownShare * 100).round()} percent is yours, '
+                    '${100 - (ownShare * 100).round()} percent is owed',
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: ownShare),
+              duration: const Duration(milliseconds: 600),
+              curve: Curves.easeOutCubic,
+              builder: (context, share, _) => _Bar(
+                ownShare: share,
+                hasOwe: oweTotal > 0,
+                empty: sum == 0,
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
-                child: Text(
-                  'NET WORTH',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.4,
-                    color: textSecondary,
-                  ),
+                child: _SideFigure(
+                  label: 'You have',
+                  value: money(ownTotal),
+                  color: AppColors.primary,
                 ),
               ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: GestureDetector(
-                  onTap: onPeriodTap,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? AppColors.darkSurface2
-                          : AppColors.background,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.schedule_rounded,
-                            size: 14, color: textSecondary),
-                        const SizedBox(width: 5),
-                        Flexible(
-                          child: Text(
-                            periods[selectedPeriod],
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: textSecondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              CurrencyFormatter.format(netWorth, symbol: currencySymbol),
-              maxLines: 1,
-              softWrap: false,
-              style: GoogleFonts.inter(
-                fontSize: 34,
-                fontWeight: FontWeight.w800,
-                color: AppColors.primary,
-                letterSpacing: -1,
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
+              const SizedBox(width: 16),
               Expanded(
-                child: Text(
-                  'Your financial position  ',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style:
-                      GoogleFonts.inter(fontSize: 13, color: textSecondary),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: statusColor.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                            color: statusColor, shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          financialStatus,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: statusColor,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            "Track this month's progress as you add data.",
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(fontSize: 12, color: textSecondary),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Summary Mini Card ─────────────────────────────────────────────────────────
-
-class _SummaryCard extends StatelessWidget {
-  final String label;
-  final double amount;
-  final String symbol;
-  final Color color;
-  final bool isDark;
-
-  const _SummaryCard({
-    required this.label,
-    required this.amount,
-    required this.symbol,
-    required this.color,
-    required this.isDark,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final textPrimary =
-        Theme.of(context).textTheme.titleLarge?.color ?? Colors.white;
-    final textSecondary =
-        Theme.of(context).textTheme.bodyMedium?.color ?? Colors.grey;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: AppUi.cardDecoration(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
-              color: textSecondary,
-            ),
-          ),
-          const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              CurrencyFormatter.format(amount, symbol: symbol),
-              maxLines: 1,
-              softWrap: false,
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: textPrimary,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Icon(
-                Icons.arrow_upward_rounded,
-                color: color,
-                size: 13,
-              ),
-              const SizedBox(width: 3),
-              Text(
-                '+0.0%',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: color,
+                child: _SideFigure(
+                  label: 'You owe',
+                  value: money(oweTotal),
+                  color: _oweColor(context),
+                  alignEnd: true,
                 ),
               ),
             ],
@@ -554,463 +296,290 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-// ─── Balance Sheet Card ────────────────────────────────────────────────────────
+class _Bar extends StatelessWidget {
+  final double ownShare;
+  final bool hasOwe;
+  final bool empty;
 
-class _BalanceItem {
-  final IconData icon;
-  final String label;
-  final double amount;
-  final Color color;
-
-  const _BalanceItem({
-    required this.icon,
-    required this.label,
-    required this.amount,
-    required this.color,
-  });
-}
-
-class _BalanceSheetCard extends StatelessWidget {
-  final String label;
-  final double total;
-  final String symbol;
-  final Color iconColor;
-  final IconData icon;
-  final bool isDark;
-  final Color textPrimary;
-  final Color textSecondary;
-  final List<_BalanceItem> items;
-
-  const _BalanceSheetCard({
-    required this.label,
-    required this.total,
-    required this.symbol,
-    required this.iconColor,
-    required this.icon,
-    required this.isDark,
-    required this.textPrimary,
-    required this.textSecondary,
-    required this.items,
+  const _Bar({
+    required this.ownShare,
+    required this.hasOwe,
+    required this.empty,
   });
 
   @override
   Widget build(BuildContext context) {
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: AppUi.cardDecoration(context),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
+    return SizedBox(
+      height: 12,
+      child: LayoutBuilder(builder: (context, c) {
+        if (empty) {
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              color: AppUi.raised(context),
+              borderRadius: BorderRadius.circular(6),
+            ),
+          );
+        }
+        // A sliver of debt stays visible, and a 2pt gap keeps the sides apart.
+        final gap = hasOwe && ownShare > 0 ? 2.0 : 0.0;
+        var ownWidth = (c.maxWidth - gap) * ownShare;
+        if (hasOwe) ownWidth = ownWidth.clamp(0, c.maxWidth - gap - 6);
+        return Row(
+          children: [
+            if (ownWidth > 0)
               Container(
-                width: 40,
-                height: 40,
+                width: ownWidth,
                 decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.horizontal(
+                    left: const Radius.circular(6),
+                    right: Radius.circular(hasOwe ? 2 : 6),
+                  ),
                 ),
-                child: Icon(icon, color: iconColor, size: 20),
               ),
-              const SizedBox(width: 12),
+            if (hasOwe) ...[
+              SizedBox(width: gap),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.2,
-                        color: textSecondary,
-                      ),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: _oweColor(context),
+                    borderRadius: BorderRadius.horizontal(
+                      left: Radius.circular(ownWidth > 0 ? 2 : 6),
+                      right: const Radius.circular(6),
                     ),
-                    const SizedBox(height: 2),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        CurrencyFormatter.format(total, symbol: symbol),
-                        maxLines: 1,
-                        softWrap: false,
-                        style: GoogleFonts.inter(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Icon(
-                Icons.arrow_upward_rounded,
-                color: iconColor,
-                size: 13,
-              ),
-              const SizedBox(width: 4),
-              Text(
-                '+0.0% this period',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: iconColor,
-                ),
-              ),
-            ],
-          ),
-          if (items.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Divider(color: Theme.of(context).dividerColor, height: 1),
-            const SizedBox(height: 8),
-            ...items.map(
-              (item) => Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: item.color.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(item.icon, color: item.color, size: 16),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        item.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: textPrimary,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          CurrencyFormatter.format(item.amount, symbol: symbol),
-                          maxLines: 1,
-                          softWrap: false,
-                          style: GoogleFonts.inter(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: iconColor,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+class _SideFigure extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+  final bool alignEnd;
+
+  const _SideFigure({
+    required this.label,
+    required this.value,
+    required this.color,
+    this.alignEnd = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment:
+          alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
             ),
-          ] else ...[
-            const SizedBox(height: 12),
-            Center(
-              child: Text(
-                'No entries',
-                style:
-                    GoogleFonts.inter(fontSize: 13, color: textSecondary),
-              ),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: GoogleFonts.inter(
+                  fontSize: 14, color: AppUi.textSecondary(context)),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Donut Chart Card ──────────────────────────────────────────────────────────
-
-class _DonutChartCard extends StatelessWidget {
-  final double assetsAmount;
-  final double liabilitiesAmount;
-  final double assetsPercent;
-  final double liabPercent;
-  final String symbol;
-  final bool isDark;
-  final Color textPrimary;
-  final Color textSecondary;
-  final double progress;
-
-  const _DonutChartCard({
-    required this.assetsAmount,
-    required this.liabilitiesAmount,
-    required this.assetsPercent,
-    required this.liabPercent,
-    required this.symbol,
-    required this.isDark,
-    required this.textPrimary,
-    required this.textSecondary,
-    required this.progress,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-
-    final centerLabel =
-        assetsAmount == 0 && liabilitiesAmount == 0
-            ? '0%'
-            : '${(assetsPercent * 100).toStringAsFixed(0)}%';
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: AppUi.cardDecoration(context),
-      child: Column(
-        children: [
-          SizedBox(
-            width: 220,
-            height: 220,
-            child: CustomPaint(
-              painter: _DonutPainter(
-                assetsPercent: assetsPercent,
-                liabPercent: liabPercent,
-                assetsColor: AppColors.primary,
-                liabColor: AppColors.expense,
-                bgColor: isDark
-                    ? AppColors.darkSurface2
-                    : AppColors.background,
-                progress: progress,
-              ),
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      centerLabel,
-                      style: GoogleFonts.inter(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w800,
-                        color: AppColors.primary,
-                        letterSpacing: -1,
-                      ),
-                    ),
-                    Text(
-                      'Assets',
-                      style: GoogleFonts.inter(
-                          fontSize: 13, color: textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 20),
-          _LegendRow(
-            color: AppColors.primary,
-            label: 'Assets',
-            amount: assetsAmount,
-            percent: assetsPercent * 100,
-            symbol: symbol,
-            textPrimary: textPrimary,
-            textSecondary: textSecondary,
-          ),
-          const SizedBox(height: 6),
-          _MiniBar(
-              assetsPercent: assetsPercent, liabPercent: liabPercent),
-          const SizedBox(height: 6),
-          _LegendRow(
-            color: AppColors.expense,
-            label: 'Liabilities',
-            amount: liabilitiesAmount,
-            percent: liabPercent * 100,
-            symbol: symbol,
-            textPrimary: textPrimary,
-            textSecondary: textSecondary,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LegendRow extends StatelessWidget {
-  final Color color;
-  final String label;
-  final double amount;
-  final double percent;
-  final String symbol;
-  final Color textPrimary;
-  final Color textSecondary;
-
-  const _LegendRow({
-    required this.color,
-    required this.label,
-    required this.amount,
-    required this.percent,
-    required this.symbol,
-    required this.textPrimary,
-    required this.textSecondary,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: textSecondary),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: Text(
-              CurrencyFormatter.format(amount, symbol: symbol),
-              maxLines: 1,
-              softWrap: false,
-              style: GoogleFonts.inter(
-                  fontSize: 13, fontWeight: FontWeight.w700, color: textPrimary),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        SizedBox(
-          width: 44,
-          child: Text(
-            '${percent.toStringAsFixed(1)}%',
-            textAlign: TextAlign.end,
-            style: GoogleFonts.inter(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: textSecondary),
-          ),
+        const SizedBox(height: 4),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(value, style: _figure(context, 18)),
         ),
       ],
     );
   }
 }
 
-class _MiniBar extends StatelessWidget {
-  final double assetsPercent;
-  final double liabPercent;
+// ─── The two sides as lists ──────────────────────────────────────────────────
 
-  const _MiniBar(
-      {required this.assetsPercent, required this.liabPercent});
+class _SideHeader extends StatelessWidget {
+  final String title;
+  final int count;
+  final (String, String) noun;
+
+  const _SideHeader({
+    required this.title,
+    required this.count,
+    required this.noun,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(4),
-      child: SizedBox(
-        height: 6,
-        child: Row(
-          children: [
-            Expanded(
-              flex: (assetsPercent * 100).round().clamp(1, 99),
-              child: Container(color: AppColors.primary),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 32, 4, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              title,
+              style: GoogleFonts.inter(
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+                color: AppUi.textPrimary(context),
+              ),
             ),
-            Expanded(
-              flex: (liabPercent * 100).round().clamp(1, 99),
-              child: Container(color: AppColors.expense),
+          ),
+          if (count > 0)
+            Text(
+              '$count ${count == 1 ? noun.$1 : noun.$2}',
+              style: GoogleFonts.inter(
+                  fontSize: 14, color: AppUi.textSecondary(context)),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LinesCard extends StatelessWidget {
+  final List<_Line> lines;
+  final double total;
+  final String Function(double) money;
+  final bool oweSide;
+
+  const _LinesCard({
+    required this.lines,
+    required this.total,
+    required this.money,
+    this.oweSide = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: AppUi.cardDecoration(context),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < lines.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 1,
+                indent: 76,
+                color: AppUi.border(context),
+              ),
+            _LineRow(
+              line: lines[i],
+              share: total == 0 ? 0 : lines[i].amount / total,
+              money: money,
+              oweSide: oweSide,
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+class _LineRow extends StatelessWidget {
+  final _Line line;
+  final double share;
+  final String Function(double) money;
+  final bool oweSide;
+
+  const _LineRow({
+    required this.line,
+    required this.share,
+    required this.money,
+    required this.oweSide,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final percent = '${(share * 100).round()}%';
+    return Semantics(
+      button: true,
+      label: '${line.name}, ${line.detail}, ${money(line.amount)}, '
+          '$percent of what you ${oweSide ? 'owe' : 'have'}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: line.onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Row(
+            children: [
+              CategoryBadge(icon: line.icon, color: line.color, size: 44),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      line.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: AppUi.textPrimary(context),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      line.detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        color: line.late
+                            ? AppUi.errorText(context)
+                            : AppUi.textSecondary(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(money(line.amount), style: _figure(context, 16)),
+                  const SizedBox(height: 2),
+                  Text(
+                    percent,
+                    style: _figure(context, 13,
+                        weight: FontWeight.w400,
+                        color: AppUi.textSecondary(context)),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-// ─── Donut Painter ─────────────────────────────────────────────────────────────
-
-class _DonutPainter extends CustomPainter {
-  final double assetsPercent;
-  final double liabPercent;
-  final Color assetsColor;
-  final Color liabColor;
-  final Color bgColor;
-  final double progress;
-
-  _DonutPainter({
-    required this.assetsPercent,
-    required this.liabPercent,
-    required this.assetsColor,
-    required this.liabColor,
-    required this.bgColor,
-    required this.progress,
-  });
+class _EmptyLine extends StatelessWidget {
+  final String text;
+  const _EmptyLine(this.text);
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 10;
-    const strokeWidth = 30.0;
-    const gapAngle = 0.04;
-
-    final bgPaint = Paint()
-      ..color = bgColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawCircle(center, radius, bgPaint);
-
-    if ((assetsPercent + liabPercent) == 0) return;
-
-    final fullSweep = 2 * math.pi * progress;
-    const startAngle = -math.pi / 2;
-
-    final assetsSweep =
-        (assetsPercent * fullSweep - gapAngle).clamp(0.0, 2 * math.pi);
-    final liabSweep =
-        (liabPercent * fullSweep - gapAngle).clamp(0.0, 2 * math.pi);
-
-    final assetsPaint = Paint()
-      ..color = assetsColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    final liabPaint = Paint()
-      ..color = liabColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
-
-    final rect = Rect.fromCircle(center: center, radius: radius);
-
-    if (assetsSweep > 0) {
-      canvas.drawArc(rect, startAngle, assetsSweep, false, assetsPaint);
-    }
-    if (liabSweep > 0) {
-      canvas.drawArc(rect, startAngle + assetsSweep + gapAngle, liabSweep,
-          false, liabPaint);
-    }
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      decoration: AppUi.cardDecoration(context),
+      child: Text(
+        text,
+        style: GoogleFonts.inter(
+            fontSize: 15, color: AppUi.textSecondary(context)),
+      ),
+    );
   }
-
-  @override
-  bool shouldRepaint(_DonutPainter old) =>
-      old.progress != progress ||
-      old.assetsPercent != assetsPercent ||
-      old.liabPercent != liabPercent;
 }
