@@ -1,21 +1,27 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
+import '../models/category_model.dart';
 import '../models/sms_draft_model.dart';
 import '../models/transaction_model.dart';
 import '../models/wallet_model.dart';
+import '../providers/category_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/sms_draft_provider.dart';
 import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../widgets/form_rows.dart';
 import '../widgets/sms_message_card.dart';
+import '../widgets/ui_kit.dart';
+import 'sms_capture_screen.dart';
 
-/// Review inbox: every captured bank SMS appears here as an editable draft.
-/// Nothing becomes a real transaction until the user taps Save.
+/// Review inbox: every captured bank SMS waits here as a draft. Nothing
+/// becomes a transaction until it is saved.
 class SmsReviewInboxScreen extends StatefulWidget {
   const SmsReviewInboxScreen({super.key});
 
@@ -23,320 +29,395 @@ class SmsReviewInboxScreen extends StatefulWidget {
   State<SmsReviewInboxScreen> createState() => _SmsReviewInboxScreenState();
 }
 
+/// Income green dark enough to read as text on a light card (4.5:1).
+Color _incomeText(BuildContext context) =>
+    AppUi.isDark(context) ? AppColors.income : const Color(0xFF00775F);
+
+TextStyle _figure(BuildContext context, double size,
+        {FontWeight weight = FontWeight.w600, Color? color}) =>
+    GoogleFonts.inter(
+      fontSize: size,
+      fontWeight: weight,
+      color: color ?? AppUi.textPrimary(context),
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+/// "HNB · ••8254", the account an SMS came from.
+String _source(SmsDraftModel d) {
+  final last4 = d.accountLast4?.trim() ?? '';
+  return last4.isEmpty ? d.bank : '${d.bank} · ••$last4';
+}
+
+String _plural(int n, String one, String many) => n == 1 ? one : many;
+
 class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
+  bool _savingAll = false;
+
   @override
   void initState() {
     super.initState();
-    // Drain anything the receiver queued since the last import.
+    // Bring in anything the receiver queued since the last import.
     context.read<SmsDraftProvider>().refresh();
+  }
+
+  Future<void> _saveAll(List<SmsDraftModel> pending) async {
+    if (_savingAll) return;
+    setState(() => _savingAll = true);
+    final smsProvider = context.read<SmsDraftProvider>();
+    final txProvider = context.read<TransactionProvider>();
+    final walletProvider = context.read<WalletProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    var count = 0;
+    var transfers = 0;
+    try {
+      // A copy: saving changes the provider's list underneath us.
+      for (final d in List.of(pending)) {
+        if (d.isWithdrawal) {
+          final wallets = walletProvider.wallets;
+          final from = SmsDraftProvider.bestBankWallet(wallets, d.bank,
+              last4: d.accountLast4);
+          final to = SmsDraftProvider.bestCashWallet(wallets);
+          if (from != null && to != null && from.id != to.id) {
+            await walletProvider.transferBetweenWallets(
+              fromId: from.id!,
+              toId: to.id!,
+              adjustFrom: !from.tracksSms,
+              amount: d.amount,
+              date: d.transactionDate ?? DateTime.now(),
+              note: SmsDraftProvider.describe(d),
+              smsBody: SmsDraftProvider.messageText(d),
+            );
+            transfers++;
+          } else {
+            await txProvider.addTransaction(smsProvider
+                .toTransaction(d)
+                .copyWith(walletName: from?.name ?? 'Cash'));
+          }
+        } else {
+          await txProvider.addTransaction(smsProvider.toTransaction(d));
+        }
+        await smsProvider.markSaved(d.id!);
+        count++;
+      }
+    } finally {
+      if (mounted) setState(() => _savingAll = false);
+    }
+    HapticFeedback.lightImpact();
+    messenger.showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      content: Text(
+        transfers == 0
+            ? 'Saved $count ${_plural(count, 'transaction', 'transactions')}'
+            : 'Saved $count · $transfers as ${_plural(transfers, 'a transfer', 'transfers')} to cash',
+        style: GoogleFonts.inter(fontSize: 14),
+      ),
+    ));
+  }
+
+  Future<void> _confirmClear(int count) async {
+    final provider = context.read<SmsDraftProvider>();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Clear all drafts?',
+            style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+        content: Text(
+          'The $count ${_plural(count, 'message', 'messages')} waiting here '
+          'will be removed. Nothing is saved as a transaction.',
+          style: GoogleFonts.inter(fontSize: 15, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text('Cancel', style: GoogleFonts.inter(fontSize: 15)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: AppUi.errorText(ctx)),
+            child: Text('Clear Drafts',
+                style: GoogleFonts.inter(
+                    fontSize: 15, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await provider.clearAllDrafts();
+  }
+
+  void _openReview(SmsDraftModel draft) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
+        child: _ReviewSheet(draft: draft),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<SmsDraftProvider>();
-    final pending = provider.pendingDrafts;
+    final symbol = context.watch<SettingsProvider>().currencySymbol;
+    context.watch<CategoryProvider>();
+    final pending = List.of(provider.pendingDrafts)
+      ..sort((a, b) => (b.transactionDate ?? b.createdAt)
+          .compareTo(a.transactionDate ?? a.createdAt));
+
+    // Withdrawals only move money to cash, so they are not counted as out.
+    final out = pending
+        .where((d) => d.txType == TransactionType.expense && !d.isWithdrawal)
+        .fold(0.0, (s, d) => s + d.amount);
+    final inn = pending
+        .where((d) => d.txType == TransactionType.income)
+        .fold(0.0, (s, d) => s + d.amount);
+
+    // Group by day, newest first.
+    final groups = <DateTime, List<SmsDraftModel>>{};
+    for (final d in pending) {
+      final t = d.transactionDate ?? d.createdAt;
+      groups.putIfAbsent(DateTime(t.year, t.month, t.day), () => []).add(d);
+    }
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        title: Text('Review Inbox',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
-        backgroundColor: Colors.transparent,
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        leadingWidth: 64,
+        leading: Center(child: roundBackButton(context)),
+        title: Text(
+          'Review Inbox',
+          style: GoogleFonts.inter(
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+            color: AppUi.textPrimary(context),
+          ),
+        ),
+        centerTitle: true,
         actions: [
           if (pending.isNotEmpty)
-            IconButton(
-              tooltip: 'Clear drafts',
-              icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: () => _confirmClear(context, provider),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton(
+                tooltip: 'Clear all drafts',
+                style: AppUi.roundIconStyle(context),
+                icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                onPressed:
+                    _savingAll ? null : () => _confirmClear(pending.length),
+              ),
             ),
         ],
       ),
       body: pending.isEmpty
           ? _EmptyState(enabled: provider.enabled)
-          : Column(
+          : ListView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                  child: Row(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          '${pending.length} draft(s) — review before anything is saved.',
-                          style: GoogleFonts.inter(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color:
-                                  Theme.of(context).textTheme.bodySmall?.color),
+                      Text(
+                        '${pending.length} ${_plural(pending.length, 'message', 'messages')} waiting',
+                        style: GoogleFonts.inter(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: AppUi.textPrimary(context),
                         ),
                       ),
-                      _SaveAllButton(onSaved: () async {
-                        final smsProvider = context.read<SmsDraftProvider>();
-                        final txProvider = context.read<TransactionProvider>();
-                        final walletProvider = context.read<WalletProvider>();
-                        final messenger = ScaffoldMessenger.of(context);
-                        var count = 0;
-                        var transfers = 0;
-                        for (final d in pending) {
-                          if (d.isWithdrawal) {
-                            final wallets = walletProvider.wallets;
-                            final from = SmsDraftProvider.bestBankWallet(
-                                wallets, d.bank,
-                                last4: d.accountLast4);
-                            final to = SmsDraftProvider.bestCashWallet(wallets);
-                            if (from != null &&
-                                to != null &&
-                                from.id != to.id) {
-                              await walletProvider.transferBetweenWallets(
-                                fromId: from.id!,
-                                toId: to.id!,
-                                adjustFrom: !from.tracksSms,
-                                amount: d.amount,
-                                date: d.transactionDate ?? DateTime.now(),
-                                note: SmsDraftProvider.describe(d),
-                                smsBody: SmsDraftProvider.messageText(d),
-                              );
-                              transfers++;
-                            } else {
-                              await txProvider.addTransaction(smsProvider
-                                  .toTransaction(d)
-                                  .copyWith(walletName: from?.name ?? 'Cash'));
-                            }
-                          } else {
-                            await txProvider
-                                .addTransaction(smsProvider.toTransaction(d));
-                          }
-                          await smsProvider.markSaved(d.id!);
-                          count++;
-                        }
-                        messenger.showSnackBar(SnackBar(
-                          content: Text(
-                              '$count saved · $transfers as transfer(s)',
-                              style: GoogleFonts.inter(fontSize: 13)),
-                          backgroundColor: AppColors.primary,
-                          behavior: SnackBarBehavior.floating,
-                        ));
-                      }),
+                      const SizedBox(height: 4),
+                      Text(
+                        [
+                          if (out > 0)
+                            '${CurrencyFormatter.format(out, symbol: symbol)} out',
+                          if (inn > 0)
+                            '${CurrencyFormatter.format(inn, symbol: symbol)} in',
+                          'nothing is saved until you confirm',
+                        ].join(' · '),
+                        style: GoogleFonts.inter(
+                          fontSize: 14,
+                          height: 1.4,
+                          color: AppUi.textSecondary(context),
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
-                    itemCount: pending.length,
-                    itemBuilder: (context, index) {
-                      final draft = pending[index];
-                      return _DraftTile(
-                        draft: draft,
-                        onTap: () => _showEditSheet(context, draft),
-                      );
-                    },
+                for (final entry in groups.entries) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 24, 4, 8),
+                    child: Text(
+                      CurrencyFormatter.relativeDate(entry.key),
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: AppUi.textSecondary(context),
+                      ),
+                    ),
                   ),
+                  Container(
+                    decoration: AppUi.cardDecoration(context),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < entry.value.length; i++) ...[
+                          if (i > 0)
+                            Divider(
+                                height: 1,
+                                thickness: 1,
+                                indent: 76,
+                                color: AppUi.border(context)),
+                          _DraftRow(
+                            draft: entry.value[i],
+                            symbol: symbol,
+                            onTap: _savingAll
+                                ? null
+                                : () => _openReview(entry.value[i]),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                const FormHintText(
+                  'Tap a message to check it, change it or dismiss it',
+                  padding: EdgeInsets.symmetric(horizontal: 4),
                 ),
               ],
             ),
-    );
-  }
-
-  Future<void> _confirmClear(
-      BuildContext context, SmsDraftProvider provider) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: Text('Clear all drafts?',
-            style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
-        content: Text(
-          'This removes all pending drafts. Nothing is saved as a transaction.',
-          style: GoogleFonts.inter(fontSize: 13),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text('Cancel', style: GoogleFonts.inter()),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text('Clear', style: GoogleFonts.inter()),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      await provider.clearAllDrafts();
-    }
-  }
-
-  void _showEditSheet(BuildContext context, SmsDraftModel draft) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => Padding(
-        padding:
-            EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: _DraftEditSheet(draft: draft),
-      ),
+      bottomNavigationBar: pending.isEmpty
+          ? null
+          : FormSaveButton(
+              label: pending.length == 1
+                  ? 'Save It'
+                  : 'Save All ${pending.length}',
+              enabled: true,
+              busy: _savingAll,
+              onPressed: () => _saveAll(pending),
+            ),
     );
   }
 }
 
-// ─── Draft tile ────────────────────────────────────────────────────────────────
+// ─── One captured message ────────────────────────────────────────────────────
 
-class _DraftTile extends StatelessWidget {
+class _DraftRow extends StatelessWidget {
   final SmsDraftModel draft;
-  final VoidCallback onTap;
+  final String symbol;
+  final VoidCallback? onTap;
 
-  const _DraftTile({required this.draft, required this.onTap});
+  const _DraftRow({
+    required this.draft,
+    required this.symbol,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
     final isIncome = draft.txType == TransactionType.income;
     final isWithdrawal = draft.isWithdrawal;
-    final accent = isIncome
-        ? AppColors.income
-        : isWithdrawal
-            ? AppColors.primary
-            : AppColors.expense;
-    final symbol = context.watch<SettingsProvider>().currencySymbol;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).brightness == Brightness.dark
-              ? AppColors.darkSurface
-              : Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: Theme.of(context).brightness == Brightness.dark
-                ? AppColors.darkDivider
-                : Colors.grey.shade200,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                isWithdrawal
-                    ? Icons.swap_horiz_rounded
-                    : isIncome
-                        ? Icons.arrow_downward_rounded
-                        : Icons.arrow_upward_rounded,
-                color: accent,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(draft.title,
+    IconData icon = Icons.swap_horiz_rounded;
+    Color color = AppColors.catOther;
+    if (!isWithdrawal) {
+      final c = context.read<CategoryProvider>().findByName(draft.category,
+          isIncome ? CategoryType.income : CategoryType.expense);
+      icon = c?.icon ?? Icons.more_horiz_rounded;
+      color = c?.color ?? AppColors.catOther;
+    }
+
+    final amount = CurrencyFormatter.format(draft.amount, symbol: symbol);
+    final title = isWithdrawal ? 'Cash withdrawal' : draft.title;
+    final subtitle = isWithdrawal
+        ? _source(draft)
+        : '${_source(draft)} · ${draft.category}';
+    final time = draft.transactionDate == null
+        ? null
+        : DateFormat('h:mm a').format(draft.transactionDate!);
+
+    return Semantics(
+      button: true,
+      label: '$title, ${isIncome ? 'received' : 'paid'} $amount, $subtitle',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Row(
+            children: [
+              CategoryBadge(icon: icon, color: color, size: 44),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
-                          fontSize: 14, fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          isWithdrawal
-                              ? 'Withdrawal'
-                              : isIncome
-                                  ? 'Income'
-                                  : 'Expense',
-                          style: GoogleFonts.inter(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
-                              color: accent),
-                        ),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: AppUi.textPrimary(context),
                       ),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          '${draft.bank} · ${draft.category}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color:
-                                  Theme.of(context).textTheme.bodySmall?.color),
-                        ),
-                      ),
-                    ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                          fontSize: 14, color: AppUi.textSecondary(context)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    isIncome ? '+$amount' : amount,
+                    style: _figure(context, 16,
+                        color: isIncome ? _incomeText(context) : null),
                   ),
+                  if (time != null) ...[
+                    const SizedBox(height: 2),
+                    Text(time,
+                        style: _figure(context, 13,
+                            weight: FontWeight.w400,
+                            color: AppUi.textSecondary(context))),
+                  ],
                 ],
               ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  isWithdrawal
-                      ? CurrencyFormatter.format(draft.amount, symbol: symbol)
-                      : CurrencyFormatter.formatWithSign(
-                          isIncome ? draft.amount : -draft.amount,
-                          symbol: symbol,
-                        ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.end,
-                  style: GoogleFonts.inter(
-                      fontSize: 14, fontWeight: FontWeight.w700, color: accent),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  draft.transactionDate == null
-                      ? 'Now'
-                      : CurrencyFormatter.shortDate(draft.transactionDate!),
-                  style: GoogleFonts.inter(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: Theme.of(context).textTheme.bodySmall?.color),
-                ),
-              ],
-            ),
-            const SizedBox(width: 4),
-            const Icon(Icons.chevron_right_rounded,
-                size: 20, color: AppColors.textHint),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-// ─── Edit / save / dismiss sheet ──────────────────────────────────────────────
+// ─── Review sheet ────────────────────────────────────────────────────────────
 
-class _DraftEditSheet extends StatefulWidget {
+class _ReviewSheet extends StatefulWidget {
   final SmsDraftModel draft;
-  const _DraftEditSheet({required this.draft});
+  const _ReviewSheet({required this.draft});
 
   @override
-  State<_DraftEditSheet> createState() => _DraftEditSheetState();
+  State<_ReviewSheet> createState() => _ReviewSheetState();
 }
 
-class _DraftEditSheetState extends State<_DraftEditSheet> {
+class _ReviewSheetState extends State<_ReviewSheet> {
   late final TextEditingController _titleController;
   late final TextEditingController _amountController;
-  late TransactionType _type;
   late DraftKind _kind;
   late String _category;
   late String _wallet;
@@ -345,17 +426,23 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
   int? _toWalletId;
   bool _saving = false;
 
+  TransactionType get _type => _kind == DraftKind.income
+      ? TransactionType.income
+      : TransactionType.expense;
+
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(text: widget.draft.title);
-    _amountController =
-        TextEditingController(text: widget.draft.amount.toStringAsFixed(2));
-    _type = widget.draft.txType;
-    _kind = widget.draft.kind;
-    _category = widget.draft.category;
-    _wallet = widget.draft.walletName;
-    _date = widget.draft.transactionDate;
+    final d = widget.draft;
+    _titleController = TextEditingController(text: d.title);
+    _amountController = TextEditingController(
+        text: d.amount == d.amount.roundToDouble()
+            ? d.amount.toStringAsFixed(0)
+            : d.amount.toStringAsFixed(2));
+    _kind = d.kind;
+    _category = d.category;
+    _wallet = d.walletName;
+    _date = d.transactionDate;
   }
 
   @override
@@ -365,90 +452,8 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
     super.dispose();
   }
 
-  List<String> _categoryOptions() {
-    final categories = _type == TransactionType.income
-        ? CategoryModel.incomeCategories
-        : CategoryModel.expenseCategories;
-    final names = categories.map((c) => c.name).toList();
-    if (!names.contains(_category)) names.add(_category);
-    return names;
-  }
-
-  Future<void> _pickDate() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _date ?? now,
-      firstDate: DateTime(now.year - 1),
-      lastDate: now,
-    );
-    if (picked != null) setState(() => _date = picked);
-  }
-
-  Future<void> _save() async {
-    final amount =
-        double.tryParse(_amountController.text.replaceAll(',', '')) ?? 0;
-    if (amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Enter a valid amount.',
-            style: GoogleFonts.inter(fontSize: 13)),
-        backgroundColor: AppColors.expense,
-      ));
-      return;
-    }
-    setState(() => _saving = true);
-
-    final provider = context.read<SmsDraftProvider>();
-    final updated = widget.draft.copyWith(
-      title: _titleController.text.trim().isEmpty
-          ? widget.draft.bank
-          : _titleController.text.trim(),
-      amount: amount,
-      txType: _type,
-      kind: _kind,
-      category: _category,
-      walletName: _kind == DraftKind.withdrawal ? null : _wallet,
-      transactionDate: _date,
-    );
-
-    if (_kind == DraftKind.withdrawal) {
-      final walletProvider = context.read<WalletProvider>();
-      final wallets = walletProvider.wallets;
-      final from = _walletById(wallets, _fromWalletId) ??
-          SmsDraftProvider.bestBankWallet(wallets, widget.draft.bank,
-              last4: widget.draft.accountLast4);
-      final to = _walletById(wallets, _toWalletId) ??
-          SmsDraftProvider.bestCashWallet(wallets);
-      if (from == null || to == null || from.id == to.id) {
-        setState(() => _saving = false);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(from == null || to == null
-              ? 'Add the bank and cash wallets first.'
-              : 'Choose two different wallets.'),
-          backgroundColor: AppColors.expense,
-        ));
-        return;
-      }
-      await walletProvider.transferBetweenWallets(
-        fromId: from.id!,
-        toId: to.id!,
-        adjustFrom: !from.tracksSms,
-        amount: amount,
-        date: _date ?? DateTime.now(),
-        note: SmsDraftProvider.describe(updated),
-        smsBody: SmsDraftProvider.messageText(updated),
-      );
-      await provider.markSaved(widget.draft.id!);
-    } else {
-      await context
-          .read<TransactionProvider>()
-          .addTransaction(provider.toTransaction(updated));
-      await provider.markSaved(widget.draft.id!);
-    }
-
-    if (!mounted) return;
-    Navigator.pop(context);
-  }
+  double get _amount =>
+      double.tryParse(_amountController.text.replaceAll(',', '')) ?? 0;
 
   WalletModel? _walletById(List<WalletModel> wallets, int? id) {
     if (id == null) return null;
@@ -458,357 +463,418 @@ class _DraftEditSheetState extends State<_DraftEditSheet> {
     return null;
   }
 
-  Future<void> _dismiss() async {
-    await context.read<SmsDraftProvider>().dismissDraft(widget.draft.id!);
+  WalletModel? _from(List<WalletModel> wallets) =>
+      _walletById(wallets, _fromWalletId) ??
+      SmsDraftProvider.bestBankWallet(wallets, widget.draft.bank,
+          last4: widget.draft.accountLast4);
+
+  WalletModel? _to(List<WalletModel> wallets) =>
+      _walletById(wallets, _toWalletId) ??
+      SmsDraftProvider.bestCashWallet(wallets);
+
+  String? _accountsError(List<WalletModel> wallets) {
+    if (_kind != DraftKind.withdrawal) return null;
+    final from = _from(wallets);
+    final to = _to(wallets);
+    if (from == null || to == null) {
+      return 'Add the bank account and a cash account first';
+    }
+    if (from.id == to.id) return 'Choose two different accounts';
+    return null;
+  }
+
+  void _setKind(DraftKind k) {
+    setState(() {
+      _kind = k;
+      if (k == DraftKind.withdrawal) {
+        _category = 'Other';
+      } else {
+        final names = context
+            .read<CategoryProvider>()
+            .categoriesForType(k == DraftKind.income
+                ? CategoryType.income
+                : CategoryType.expense)
+            .map((c) => c.name);
+        if (!names.contains(_category)) _category = 'Other';
+      }
+    });
+  }
+
+  Future<void> _pickCategory() async {
+    final cType = _type == TransactionType.income
+        ? CategoryType.income
+        : CategoryType.expense;
+    final cats = context.read<CategoryProvider>().categoriesForType(cType);
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => FormSheet(
+        title: 'Category',
+        child: Flexible(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final c in cats)
+                FormSheetOption(
+                  icon: c.icon,
+                  color: c.color,
+                  title: c.name,
+                  selected: c.name == _category,
+                  onTap: () => Navigator.pop(sheetContext, c.name),
+                ),
+              if (!cats.any((c) => c.name == _category))
+                FormSheetOption(
+                  icon: Icons.more_horiz_rounded,
+                  color: AppColors.catOther,
+                  title: _category,
+                  selected: true,
+                  onTap: () => Navigator.pop(sheetContext, _category),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked != null && mounted) setState(() => _category = picked);
+  }
+
+  Future<WalletModel?> _pickAccount(String title, int? selectedId) {
+    final wallets = context.read<WalletProvider>().wallets;
+    return showModalBottomSheet<WalletModel>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => FormSheet(
+        title: title,
+        child: Flexible(
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final w in wallets)
+                FormSheetOption(
+                  icon: w.icon,
+                  color: w.color,
+                  title: w.name,
+                  subtitle: w.bankLabel ?? w.subtitle,
+                  selected: w.id == selectedId,
+                  onTap: () => Navigator.pop(sheetContext, w),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _pickDate() async {
+    final now = DateTime.now();
+    final current = _date ?? now;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current.isAfter(now) ? now : current,
+      firstDate: DateTime(now.year - 1),
+      lastDate: now,
+    );
+    if (picked != null && mounted) {
+      // Keep the time the SMS gave.
+      setState(() => _date = DateTime(
+          picked.year, picked.month, picked.day, current.hour, current.minute));
+    }
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final wallets = context.read<WalletProvider>().wallets;
+    if (_amount <= 0 || _accountsError(wallets) != null) return;
+    setState(() => _saving = true);
+
+    final provider = context.read<SmsDraftProvider>();
+    final updated = widget.draft.copyWith(
+      title: _titleController.text.trim().isEmpty
+          ? widget.draft.bank
+          : _titleController.text.trim(),
+      amount: _amount,
+      txType: _type,
+      kind: _kind,
+      category: _category,
+      walletName: _kind == DraftKind.withdrawal ? null : _wallet,
+      transactionDate: _date,
+    );
+
+    try {
+      if (_kind == DraftKind.withdrawal) {
+        final walletProvider = context.read<WalletProvider>();
+        final from = _from(wallets)!;
+        final to = _to(wallets)!;
+        await walletProvider.transferBetweenWallets(
+          fromId: from.id!,
+          toId: to.id!,
+          adjustFrom: !from.tracksSms,
+          amount: _amount,
+          date: _date ?? DateTime.now(),
+          note: SmsDraftProvider.describe(updated),
+          smsBody: SmsDraftProvider.messageText(updated),
+        );
+      } else {
+        await context
+            .read<TransactionProvider>()
+            .addTransaction(provider.toTransaction(updated));
+      }
+      await provider.markSaved(widget.draft.id!);
+    } catch (_) {
+      if (mounted) setState(() => _saving = false);
+      rethrow;
+    }
+    HapticFeedback.lightImpact();
     if (mounted) Navigator.pop(context);
+  }
+
+  Future<void> _dismiss() async {
+    final provider = context.read<SmsDraftProvider>();
+    final messenger = ScaffoldMessenger.of(context);
+    final original = widget.draft;
+    await provider.dismissDraft(original.id!);
+    if (mounted) Navigator.pop(context);
+    messenger.showSnackBar(SnackBar(
+      behavior: SnackBarBehavior.floating,
+      content:
+          Text('Message dismissed', style: GoogleFonts.inter(fontSize: 14)),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () => provider
+            .updateDraft(original.copyWith(status: SmsDraftStatus.draft)),
+      ),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bgColor = Theme.of(context).scaffoldBackgroundColor;
-    final borderColor = isDark ? AppColors.darkDivider : Colors.grey.shade200;
     final symbol = context.watch<SettingsProvider>().currencySymbol;
     final wallets = context.watch<WalletProvider>().wallets;
-    final walletNamesRaw = wallets.map((w) => w.name).toList();
-    if (!walletNamesRaw.contains(_wallet)) walletNamesRaw.add(_wallet);
-    final walletNames = walletNamesRaw.toSet().toList(); // deduplicate
+    context.watch<CategoryProvider>();
     final isWithdrawal = _kind == DraftKind.withdrawal;
-    final fromWallet = _walletById(wallets, _fromWalletId) ??
-        SmsDraftProvider.bestBankWallet(wallets, widget.draft.bank,
-              last4: widget.draft.accountLast4);
-    final toWallet = _walletById(wallets, _toWalletId) ??
-        SmsDraftProvider.bestCashWallet(wallets);
+    final from = _from(wallets);
+    final to = _to(wallets);
+    final accountsError = _accountsError(wallets);
+    final canSave = _amount > 0 && accountsError == null;
+
+    final cat = context.read<CategoryProvider>().findByName(
+        _category,
+        _type == TransactionType.income
+            ? CategoryType.income
+            : CategoryType.expense);
+
+    Widget divider() => Divider(
+        height: 1, thickness: 1, indent: 88, color: AppUi.border(context));
 
     return Container(
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.92),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: Theme.of(context).scaffoldBackgroundColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 12),
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: borderColor,
-                      borderRadius: BorderRadius.circular(2),
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 8),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: AppUi.border(context),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 8, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Review Message',
+                      style: GoogleFonts.inter(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: AppUi.textPrimary(context),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 20),
-
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Edit Draft',
-                        style: GoogleFonts.inter(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                            color:
-                                Theme.of(context).textTheme.titleLarge?.color)),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () => Navigator.pop(context),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-
-                SmsMessageCard(draft: widget.draft),
-                const SizedBox(height: 16),
-
-                // Kind selector
-                _KindSelector(
-                  kind: _kind,
-                  onChange: (k) => setState(() {
-                    _kind = k;
-                    _type = k == DraftKind.income
-                        ? TransactionType.income
-                        : TransactionType.expense;
-                    if (k == DraftKind.withdrawal) {
-                      _category = 'Other';
-                    } else if (!_categoryOptions().contains(_category)) {
-                      _category = 'Other';
-                    }
-                  }),
-                ),
-                const SizedBox(height: 16),
-
-                _Label('Title'),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: _titleController,
-                  style: GoogleFonts.inter(fontSize: 14),
-                  decoration: _inputDecoration(
-                      'Merchant / description', borderColor, isDark),
-                ),
-                const SizedBox(height: 14),
-
-                _Label('Amount'),
-                const SizedBox(height: 6),
-                TextField(
-                  controller: _amountController,
-                  keyboardType:
-                      const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [
-                    FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*'))
-                  ],
-                  style: GoogleFonts.inter(fontSize: 14),
-                  decoration:
-                      _inputDecoration('$symbol 0.00', borderColor, isDark)
-                          .copyWith(prefixText: '$symbol  '),
-                ),
-                const SizedBox(height: 14),
-
-                _Label('Category'),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _categoryOptions()
-                      .map((c) => _Chip(
-                            label: c,
-                            selected: c == _category,
-                            onTap: () => setState(() => _category = c),
-                          ))
-                      .toList(),
-                ),
-                const SizedBox(height: 14),
-
-                if (isWithdrawal) ...[
-                  _Label('From wallet (${widget.draft.bank})'),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<int>(
-                    value: fromWallet?.id,
-                    isExpanded: true,
-                    decoration:
-                        _inputDecoration('Bank wallet', borderColor, isDark),
-                    style: GoogleFonts.inter(fontSize: 14),
-                    items: wallets
-                        .map((w) =>
-                            DropdownMenuItem(value: w.id, child: Text(w.name)))
-                        .toList(),
-                    onChanged: (v) => setState(() => _fromWalletId = v),
-                  ),
-                  const SizedBox(height: 14),
-                  _Label('To wallet (Cash)'),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<int>(
-                    value: toWallet?.id,
-                    isExpanded: true,
-                    decoration:
-                        _inputDecoration('Cash wallet', borderColor, isDark),
-                    style: GoogleFonts.inter(fontSize: 14),
-                    items: wallets
-                        .map((w) =>
-                            DropdownMenuItem(value: w.id, child: Text(w.name)))
-                        .toList(),
-                    onChanged: (v) => setState(() => _toWalletId = v),
-                  ),
-                ] else ...[
-                  _Label('Wallet'),
-                  const SizedBox(height: 6),
-                  DropdownButtonFormField<String>(
-                    value: walletNames.contains(_wallet)
-                        ? _wallet
-                        : walletNames.firstOrNull,
-                    isExpanded: true,
-                    decoration: _inputDecoration('Wallet', borderColor, isDark),
-                    style: GoogleFonts.inter(fontSize: 14),
-                    items: walletNames
-                        .map((w) => DropdownMenuItem(value: w, child: Text(w)))
-                        .toList(),
-                    onChanged: (v) {
-                      if (v != null) setState(() => _wallet = v);
-                    },
+                  IconButton(
+                    tooltip: 'Close',
+                    icon: const Icon(Icons.close_rounded),
+                    color: AppUi.textSecondary(context),
+                    onPressed: () => Navigator.pop(context),
                   ),
                 ],
-                const SizedBox(height: 14),
-
-                _Label('Date'),
-                const SizedBox(height: 6),
-                GestureDetector(
-                  onTap: _pickDate,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 14),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: borderColor),
+              ),
+            ),
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                children: [
+                  SmsMessageCard(draft: widget.draft),
+                  const SizedBox(height: 24),
+                  FormSegmented<DraftKind>(
+                    options: const [
+                      (DraftKind.expense, 'Expense'),
+                      (DraftKind.withdrawal, 'Withdrawal'),
+                      (DraftKind.income, 'Income'),
+                    ],
+                    selected: _kind,
+                    onChanged: _setKind,
+                  ),
+                  const SizedBox(height: 24),
+                  _AmountField(
+                    controller: _amountController,
+                    symbol: symbol,
+                    onChanged: () => setState(() {}),
+                  ),
+                  if (_amount <= 0)
+                    const Center(
+                      child: FormErrorText(
+                        'Enter the amount from the message',
+                        padding: EdgeInsets.only(top: 8),
+                      ),
                     ),
-                    child: Row(
+                  const SizedBox(height: 20),
+                  Container(
+                    decoration: AppUi.cardDecoration(context),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
                       children: [
-                        const Icon(Icons.calendar_today_rounded,
-                            size: 16, color: AppColors.textSecondary),
-                        const SizedBox(width: 10),
-                        Text(
-                          _date == null
-                              ? 'Now'
-                              : CurrencyFormatter.shortDate(_date!),
-                          style: GoogleFonts.inter(fontSize: 14),
+                        _TitleRow(
+                          controller: _titleController,
+                          label: switch (_kind) {
+                            DraftKind.expense => 'Paid to',
+                            DraftKind.income => 'Received from',
+                            DraftKind.withdrawal => 'Description',
+                          },
+                          hint: widget.draft.bank,
+                        ),
+                        divider(),
+                        if (!isWithdrawal) ...[
+                          _CategoryPickerRow(
+                            icon: cat?.icon ?? Icons.more_horiz_rounded,
+                            color: cat?.color ?? AppColors.catOther,
+                            value: _category,
+                            onTap: _pickCategory,
+                          ),
+                          divider(),
+                          FormPickerRow(
+                            leading: Icons.account_balance_wallet_outlined,
+                            label: 'Account',
+                            value: _wallet,
+                            onTap: () async {
+                              final current = wallets
+                                  .where((w) => w.name == _wallet)
+                                  .firstOrNull;
+                              final w =
+                                  await _pickAccount('Account', current?.id);
+                              if (w != null && mounted) {
+                                setState(() => _wallet = w.name);
+                              }
+                            },
+                          ),
+                        ] else ...[
+                          FormPickerRow(
+                            leading: Icons.account_balance_outlined,
+                            label: 'From',
+                            value: from?.name ?? 'Choose an account',
+                            muted: from == null,
+                            onTap: () async {
+                              final w = await _pickAccount('From', from?.id);
+                              if (w != null && mounted) {
+                                setState(() => _fromWalletId = w.id);
+                              }
+                            },
+                          ),
+                          divider(),
+                          FormPickerRow(
+                            leading: Icons.payments_outlined,
+                            label: 'To',
+                            value: to?.name ?? 'Choose an account',
+                            muted: to == null,
+                            onTap: () async {
+                              final w = await _pickAccount('To', to?.id);
+                              if (w != null && mounted) {
+                                setState(() => _toWalletId = w.id);
+                              }
+                            },
+                          ),
+                        ],
+                        divider(),
+                        FormPickerRow(
+                          leading: Icons.event_outlined,
+                          label: 'Date',
+                          value: _date == null
+                              ? 'When it was received'
+                              : '${CurrencyFormatter.relativeDate(_date!)}, '
+                                  '${DateFormat('h:mm a').format(_date!)}',
+                          muted: _date == null,
+                          onTap: _pickDate,
                         ),
                       ],
                     ),
                   ),
-                ),
-                const SizedBox(height: 24),
-
-                Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 50,
-                        child: OutlinedButton(
-                          onPressed: _saving ? null : _dismiss,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.expense,
-                            side: const BorderSide(color: AppColors.expense),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                          ),
-                          child: Text('Dismiss',
-                              style: GoogleFonts.inter(
-                                  fontSize: 15, fontWeight: FontWeight.w600)),
-                        ),
-                      ),
+                  if (accountsError != null)
+                    FormErrorText(
+                      accountsError,
+                      padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: SizedBox(
-                        height: 50,
-                        child: ElevatedButton(
-                          onPressed: _saving ? null : _save,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.primary,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12)),
-                          ),
-                          child: _saving
-                              ? const SizedBox(
-                                  height: 18,
-                                  width: 18,
-                                  child: CircularProgressIndicator(
-                                      color: Colors.white, strokeWidth: 2))
-                              : Text('Save',
-                                  style: GoogleFonts.inter(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600)),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-              ],
+                ],
+              ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Small widgets ─────────────────────────────────────────────────────────────
-
-class _KindSelector extends StatelessWidget {
-  final DraftKind kind;
-  final ValueChanged<DraftKind> onChange;
-  const _KindSelector({required this.kind, required this.onChange});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget option(DraftKind k, String label, IconData icon, Color color) {
-      return Expanded(
-        child: _KindButton(
-          label: label,
-          icon: icon,
-          color: color,
-          selected: kind == k,
-          onTap: () => onChange(k),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark
-            ? AppColors.darkSurface
-            : Colors.grey.shade100,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          option(DraftKind.expense, 'Expense', Icons.arrow_upward_rounded,
-              AppColors.expense),
-          const SizedBox(width: 4),
-          option(DraftKind.withdrawal, 'Withdraw', Icons.swap_horiz_rounded,
-              AppColors.primary),
-          const SizedBox(width: 4),
-          option(DraftKind.income, 'Income', Icons.arrow_downward_rounded,
-              AppColors.income),
-        ],
-      ),
-    );
-  }
-}
-
-class _KindButton extends StatelessWidget {
-  final String label;
-  final IconData icon;
-  final Color color;
-  final bool selected;
-  final VoidCallback onTap;
-  const _KindButton({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.14) : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: selected ? color.withValues(alpha: 0.5) : Colors.transparent,
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 18, color: color),
-            const SizedBox(width: 6),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(label,
-                    maxLines: 1,
-                    softWrap: false,
-                    style: GoogleFonts.inter(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: selected
-                            ? color
-                            : Theme.of(context).textTheme.bodySmall?.color)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: Row(
+                children: [
+                  TextButton(
+                    onPressed: _saving ? null : _dismiss,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppUi.textSecondary(context),
+                      minimumSize: const Size(112, 56),
+                      shape: const StadiumBorder(),
+                    ),
+                    child: Text('Dismiss',
+                        style: GoogleFonts.inter(
+                            fontSize: 16, fontWeight: FontWeight.w600)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: SizedBox(
+                      height: 56,
+                      child: FilledButton(
+                        onPressed: canSave ? (_saving ? () {} : _save) : null,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: AppUi.raised(context),
+                          disabledForegroundColor: AppUi.textHint(context),
+                          shape: const StadiumBorder(),
+                        ),
+                        child: _saving
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                    color: Colors.white, strokeWidth: 2),
+                              )
+                            : Text(
+                                isWithdrawal ? 'Save Transfer' : 'Save',
+                                style: GoogleFonts.inter(
+                                    fontSize: 16, fontWeight: FontWeight.w600),
+                              ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
@@ -818,74 +884,159 @@ class _KindButton extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
+class _AmountField extends StatelessWidget {
+  final TextEditingController controller;
+  final String symbol;
+  final VoidCallback onChanged;
+
+  const _AmountField({
+    required this.controller,
+    required this.symbol,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(
+          symbol,
+          style: GoogleFonts.inter(
+            fontSize: 24,
+            fontWeight: FontWeight.w500,
+            color: AppUi.textHint(context),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IntrinsicWidth(
+          child: TextField(
+            controller: controller,
+            onChanged: (_) => onChanged(),
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
+            ],
+            style: _figure(context, 44),
+            decoration: bareInput(
+              hintText: '0',
+              hintStyle: _figure(context, 44, color: AppUi.textHint(context)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TitleRow extends StatelessWidget {
+  final TextEditingController controller;
   final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _Chip({
+  final String hint;
+
+  const _TitleRow({
+    required this.controller,
     required this.label,
-    required this.selected,
+    required this.hint,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Row(
+        children: [
+          const FormRowIcon(Icons.storefront_outlined),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: GoogleFonts.inter(
+                        fontSize: 14, color: AppUi.textSecondary(context))),
+                const SizedBox(height: 2),
+                TextField(
+                  controller: controller,
+                  textCapitalization: TextCapitalization.words,
+                  maxLength: 60,
+                  style: GoogleFonts.inter(
+                      fontSize: 18, color: AppUi.textPrimary(context)),
+                  decoration: bareInput(
+                    counterText: '',
+                    hintText: hint,
+                    hintStyle: GoogleFonts.inter(
+                        fontSize: 18, color: AppUi.textHint(context)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Like [FormPickerRow], with the category's own badge as the icon.
+class _CategoryPickerRow extends StatelessWidget {
+  final IconData icon;
+  final Color color;
+  final String value;
+  final VoidCallback onTap;
+
+  const _CategoryPickerRow({
+    required this.icon,
+    required this.color,
+    required this.value,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.primary.withOpacity(0.12)
-              : Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.darkSurface
-                  : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected
-                ? AppColors.primary.withOpacity(0.4)
-                : (Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.darkDivider
-                    : Colors.grey.shade300),
-            width: selected ? 1.5 : 1,
+    return Semantics(
+      button: true,
+      label: 'Category, $value',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Row(
+            children: [
+              CategoryBadge(icon: icon, color: color, size: 52),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Category',
+                        style: GoogleFonts.inter(
+                            fontSize: 14, color: AppUi.textSecondary(context))),
+                    const SizedBox(height: 2),
+                    Text(
+                      value,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                          fontSize: 18, color: AppUi.textPrimary(context)),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.unfold_more_rounded,
+                  color: AppUi.textSecondary(context)),
+            ],
           ),
         ),
-        child: Text(label,
-            style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: selected
-                    ? AppColors.primary
-                    : Theme.of(context).textTheme.bodySmall?.color)),
       ),
     );
   }
 }
 
-class _SaveAllButton extends StatelessWidget {
-  final VoidCallback onSaved;
-  const _SaveAllButton({required this.onSaved});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onSaved,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: AppColors.primary.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Text('Save all',
-            style: GoogleFonts.inter(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primary)),
-      ),
-    );
-  }
-}
+// ─── Empty ───────────────────────────────────────────────────────────────────
 
 class _EmptyState extends StatelessWidget {
   final bool enabled;
@@ -894,76 +1045,67 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(32, 24, 32, 48),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.inbox_rounded,
-                size: 56,
-                color: enabled
-                    ? AppColors.primary.withOpacity(0.4)
-                    : AppColors.textHint),
-            const SizedBox(height: 16),
-            Text(
-              enabled ? 'No drafts yet' : 'Auto Capture is off',
-              style: GoogleFonts.inter(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).textTheme.titleLarge?.color),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: AppUi.raised(context),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Icon(
+                enabled ? Icons.mark_chat_read_outlined : Icons.sms_outlined,
+                size: 32,
+                color: AppUi.textSecondary(context),
+              ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 20),
             Text(
-              enabled
-                  ? 'Bank SMS will appear here for review.'
-                  : 'Turn on Auto Capture to start tracking bank SMS.',
+              enabled ? 'All caught up' : 'Auto Capture is off',
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: Theme.of(context).textTheme.bodySmall?.color,
-                  fontWeight: FontWeight.w600),
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+                color: AppUi.textPrimary(context),
+              ),
             ),
+            const SizedBox(height: 8),
+            Text(
+              enabled
+                  ? 'New bank SMS wait here until you check and save them'
+                  : 'Turn it on and bank SMS will wait here for you to check '
+                      'before anything is saved',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 15,
+                height: 1.4,
+                color: AppUi.textSecondary(context),
+              ),
+            ),
+            if (!enabled) ...[
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute(builder: (_) => const SmsCaptureScreen()),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: Colors.white,
+                  minimumSize: const Size(220, 52),
+                  shape: const StadiumBorder(),
+                ),
+                child: Text('Set Up Auto Capture',
+                    style: GoogleFonts.inter(
+                        fontSize: 16, fontWeight: FontWeight.w600)),
+              ),
+            ],
           ],
         ),
       ),
     );
-  }
-}
-
-InputDecoration _inputDecoration(String hint, Color borderColor, bool isDark) {
-  return InputDecoration(
-    hintText: hint,
-    hintStyle: GoogleFonts.inter(
-        fontSize: 14,
-        color: isDark ? AppColors.darkTextHint : AppColors.textHint),
-    filled: true,
-    fillColor: isDark ? AppColors.darkSurface : Colors.white,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    border: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: borderColor),
-    ),
-    enabledBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: borderColor),
-    ),
-    focusedBorder: OutlineInputBorder(
-      borderRadius: BorderRadius.circular(12),
-      borderSide: BorderSide(color: AppColors.primary, width: 1.5),
-    ),
-  );
-}
-
-class _Label extends StatelessWidget {
-  final String text;
-  const _Label(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(text,
-        style: GoogleFonts.inter(
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: Theme.of(context).textTheme.titleLarge?.color));
   }
 }

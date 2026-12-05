@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 
-import '../core/constants/app_colors.dart';
 import '../models/sms_draft_model.dart';
+import 'ui_kit.dart';
 
-/// Displays the bank SMS behind a captured draft so the user can read the
-/// original message before confirming what kind of transaction it is.
+/// The bank SMS behind a captured draft, shown as the message bubble it
+/// arrived as, so it can be checked before anything is saved.
 class SmsMessageCard extends StatelessWidget {
   final SmsDraftModel draft;
 
@@ -13,120 +14,118 @@ class SmsMessageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isDark ? AppColors.darkDivider : Colors.grey.shade200;
-    final textColor = Theme.of(context).textTheme.bodyMedium?.color;
-    final hintColor = Theme.of(context).textTheme.bodySmall?.color;
-
     final original = draft.originalBody.trim();
     final redacted = draft.rawBody.trim();
     final body = original.isNotEmpty ? original : redacted;
     final isLegacyDraft = original.isEmpty && redacted.isNotEmpty;
+    final when = draft.transactionDate ?? draft.createdAt;
+    final last4 = draft.accountLast4?.trim() ?? '';
+    final source = last4.isEmpty ? draft.bank : '${draft.bank} · ••$last4';
 
-    final (accent, label) = switch (draft.kind) {
-      DraftKind.income => (AppColors.income, 'Detected Income'),
-      DraftKind.withdrawal => (AppColors.primary, 'Detected Withdrawal'),
-      DraftKind.expense => (AppColors.expense, 'Detected Expense'),
-    };
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface2 : Colors.grey.shade50,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.sms_rounded, size: 16, color: accent),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Captured bank SMS',
-                  style: GoogleFonts.inter(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: AppUi.raised(context),
+                shape: BoxShape.circle,
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  label,
-                  style: GoogleFonts.inter(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                    color: accent,
+              child: Icon(Icons.sms_outlined,
+                  size: 18, color: AppUi.textSecondary(context)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    source,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppUi.textPrimary(context),
+                    ),
                   ),
-                ),
+                  Text(
+                    'From ${draft.sender}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                        fontSize: 13, color: AppUi.textSecondary(context)),
+                  ),
+                ],
               ),
-            ],
+            ),
+            const SizedBox(width: 8),
+            Text(
+              DateFormat('d MMM, h:mm a').format(when),
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                color: AppUi.textSecondary(context),
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          decoration: BoxDecoration(
+            color: AppUi.raised(context),
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(4),
+              topRight: Radius.circular(20),
+              bottomLeft: Radius.circular(20),
+              bottomRight: Radius.circular(20),
+            ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            'From ${draft.sender} · ${draft.bank}',
+          child: SelectableText(
+            body.isEmpty ? 'The message text is not available' : body,
             style: GoogleFonts.inter(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: hintColor,
+              fontSize: 15,
+              height: 1.45,
+              color: AppUi.textPrimary(context),
             ),
           ),
-          const SizedBox(height: 10),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurface : Colors.white,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: borderColor),
-            ),
-            child: SelectableText(
-              body.isEmpty ? 'Message content unavailable.' : body,
-              style: GoogleFonts.sourceCodePro(
-                fontSize: 12,
-                height: 1.5,
-                color: textColor,
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
+        ),
+        const SizedBox(height: 8),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: Icon(
                 isLegacyDraft
                     ? Icons.info_outline_rounded
                     : Icons.lock_outline_rounded,
-                size: 12,
-                color: hintColor,
+                size: 16,
+                color: AppUi.textSecondary(context),
               ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  isLegacyDraft
-                      ? 'Original message is not available for this older draft — showing the privacy-redacted version.'
-                      : 'Read the message, then confirm the transaction type below. Stored only on this device.',
-                  style: GoogleFonts.inter(
-                    fontSize: 10,
-                    height: 1.4,
-                    fontWeight: FontWeight.w600,
-                    color: hintColor,
-                  ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                isLegacyDraft
+                    ? 'This older draft kept only a private version of the '
+                        'message, with account details hidden'
+                    : 'Stored only on this phone',
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  height: 1.35,
+                  color: AppUi.textSecondary(context),
                 ),
               ),
-            ],
-          ),
-        ],
-      ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }
