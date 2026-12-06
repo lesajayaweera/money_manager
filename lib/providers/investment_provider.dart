@@ -16,7 +16,15 @@ class InvestmentProvider extends ChangeNotifier {
   bool _refreshing = false;
   String? _refreshError;
   DateTime? _lastRefresh;
+  bool _refreshAgain = false;
   List<CseQuote> _listings = [];
+
+  final Map<String, CseCompany> _companies = {};
+  final Set<String> _companyLoading = {};
+  final Map<String, String> _companyErrors = {};
+
+  /// How long a company's details are reused before they are fetched again.
+  static const Duration companyMaxAge = Duration(minutes: 10);
 
   List<Investment> get items => _items;
   bool get isLoading => _isLoading;
@@ -30,6 +38,11 @@ class InvestmentProvider extends ChangeNotifier {
 
   /// Listed securities from the last fetch, for searching.
   List<CseQuote> get listings => _listings;
+
+  /// What the exchange says about a company, once it has been fetched.
+  CseCompany? company(String symbol) => _companies[symbol];
+  bool companyLoading(String symbol) => _companyLoading.contains(symbol);
+  String? companyError(String symbol) => _companyErrors[symbol];
 
   bool get hasStocks => _items.any((i) => i.type == InvestmentType.stock);
 
@@ -94,39 +107,93 @@ class InvestmentProvider extends ChangeNotifier {
   }
 
   /// Looks up today's price for every stock held, and for the stock search.
-  /// Returns true if the prices were fetched.
+  /// Returns true if the prices were fetched. Asking while a lookup is
+  /// already running queues one more straight after it, so a stock added in
+  /// the meantime is not left without a price.
   Future<bool> refreshPrices() async {
-    if (_refreshing) return false;
+    if (_refreshing) {
+      _refreshAgain = true;
+      return false;
+    }
     _refreshing = true;
     _refreshError = null;
     notifyListeners();
+    var ok = false;
     try {
       final quotes = await _cse.fetchAll();
       _listings = quotes;
       final bySymbol = {for (final q in quotes) q.symbol: q};
       final now = DateTime.now();
-      final updates = <int, double>{};
+      final prices = <int, double>{};
+      final logos = <int, String>{};
       for (var n = 0; n < _items.length; n++) {
         final item = _items[n];
         final quote = item.symbol == null ? null : bySymbol[item.symbol];
         if (item.id == null || quote == null) continue;
-        updates[item.id!] = quote.price;
+        prices[item.id!] = quote.price;
+        if (quote.logoPath != null) logos[item.id!] = quote.logoPath!;
         _items[n] = item.copyWith(
           currentPrice: quote.price,
           priceUpdatedAt: now,
+          logoPath: quote.logoPath,
         );
       }
-      if (updates.isNotEmpty) await _db.updateInvestmentPrices(updates, now);
       _lastRefresh = now;
-      return true;
+      ok = true;
+      // Show the new prices before they are written to disk.
+      notifyListeners();
+      if (prices.isNotEmpty) {
+        try {
+          await _db.updateInvestmentPrices(prices, now, logosById: logos);
+        } catch (_) {
+          // The prices are already on screen; they are saved next time.
+        }
+      }
     } on CseException catch (e) {
       _refreshError = e.message;
-      return false;
     } catch (_) {
       _refreshError = 'Could not get prices';
-      return false;
     } finally {
       _refreshing = false;
+      notifyListeners();
+    }
+    if (_refreshAgain) {
+      _refreshAgain = false;
+      return refreshPrices();
+    }
+    return ok;
+  }
+
+  /// Fetches prices unless they are already fresh. Used when Grow opens, on a
+  /// timer while it is open and when the app comes back to the front.
+  Future<void> refreshIfStale(
+      {Duration maxAge = const Duration(seconds: 30)}) async {
+    if (!hasStocks) return;
+    final last = _lastRefresh;
+    if (last != null && DateTime.now().difference(last) < maxAge) return;
+    await refreshPrices();
+  }
+
+  /// Fetches the overview of one company, unless a recent copy is held.
+  Future<void> loadCompany(String symbol, {bool force = false}) async {
+    if (_companyLoading.contains(symbol)) return;
+    final held = _companies[symbol];
+    if (!force &&
+        held != null &&
+        DateTime.now().difference(held.fetchedAt) < companyMaxAge) {
+      return;
+    }
+    _companyLoading.add(symbol);
+    _companyErrors.remove(symbol);
+    notifyListeners();
+    try {
+      _companies[symbol] = await _cse.fetchCompany(symbol);
+    } on CseException catch (e) {
+      _companyErrors[symbol] = e.message;
+    } catch (_) {
+      _companyErrors[symbol] = 'Could not get company details';
+    } finally {
+      _companyLoading.remove(symbol);
       notifyListeners();
     }
   }

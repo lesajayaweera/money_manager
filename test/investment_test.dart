@@ -126,7 +126,7 @@ void main() {
 
     test('fetchAll goes through the injected poster', () async {
       String? asked;
-      final service = CseService(post: (endpoint) async {
+      final service = CseService(post: (endpoint, [form]) async {
         asked = endpoint;
         return body;
       });
@@ -136,9 +136,9 @@ void main() {
     });
 
     test('market status is null when it cannot be read', () async {
-      final service = CseService(post: (_) async => throw Exception('down'));
+      final service = CseService(post: (_, [__]) async => throw Exception('down'));
       expect(await service.marketStatus(), isNull);
-      final ok = CseService(post: (_) async => '{"status":"Market Closed"}');
+      final ok = CseService(post: (_, [__]) async => '{"status":"Market Closed"}');
       expect(await ok.marketStatus(), 'Market Closed');
     });
   });

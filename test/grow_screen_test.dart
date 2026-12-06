@@ -6,6 +6,7 @@ import 'package:money_manager/providers/settings_provider.dart';
 import 'package:money_manager/screens/add_investment_screen.dart';
 import 'package:money_manager/screens/grow_screen.dart';
 import 'package:money_manager/services/cse_service.dart';
+import 'package:money_manager/widgets/animated_money.dart';
 import 'package:provider/provider.dart';
 
 Widget _app(InvestmentProvider investments, Widget home) => MultiProvider(
@@ -16,8 +17,10 @@ Widget _app(InvestmentProvider investments, Widget home) => MultiProvider(
       child: MaterialApp(home: home),
     );
 
-InvestmentProvider _offline() =>
-    InvestmentProvider(cse: CseService(post: (_) async => throw const CseException('No internet connection')));
+InvestmentProvider _offline() => InvestmentProvider(
+    cse: CseService(
+        post: (_, [__]) async =>
+            throw const CseException('No internet connection')));
 
 void _phone(WidgetTester tester) {
   tester.view.physicalSize = const Size(720, 1600);
@@ -128,7 +131,70 @@ void main() {
     await tester.pump();
     expect(find.text('The maturity date has to be after the start date'),
         findsOneWidget);
+    expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+        isNull);
+  });
+
+  testWidgets('holding two kinds shows the share bar, one kind does not',
+      (tester) async {
+    _phone(tester);
+    Investment gold() => Investment(
+          id: 1,
+          type: InvestmentType.gold,
+          name: 'Gold',
+          quantity: 8,
+          buyPrice: 50000,
+          currentPrice: 50000,
+          startDate: DateTime(2026, 2, 3),
+          createdAt: DateTime(2026, 2, 3),
+        );
+    Investment unit() => Investment(
+          id: 2,
+          type: InvestmentType.unitTrust,
+          name: 'Money Market Fund',
+          quantity: 1000,
+          buyPrice: 100,
+          currentPrice: 100,
+          startDate: DateTime(2026, 2, 3),
+          createdAt: DateTime(2026, 2, 3),
+        );
+    bool hasBar() => find
+        .bySemanticsLabel(RegExp('Share of your investments'))
+        .evaluate()
+        .isNotEmpty;
+
+    final handle = tester.ensureSemantics();
+    await tester
+        .pumpWidget(_app(_offline()..seed([gold()]), const GrowScreen()));
+    await tester.pump();
+    expect(hasBar(), isFalse);
+
+    await tester.pumpWidget(
+        _app(_offline()..seed([gold(), unit()]), const GrowScreen()));
+    await tester.pump();
+    // 400,000 of gold and 100,000 of units.
     expect(
-        tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
+        find.bySemanticsLabel(
+            'Share of your investments: Gold 80%, Unit trusts 20%'),
+        findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('an amount counts to its new value instead of jumping',
+      (tester) async {
+    Widget host(double v) => MaterialApp(
+          home: AnimatedMoney(
+              value: v, symbol: 'Rs.', style: const TextStyle(fontSize: 14)),
+        );
+    await tester.pumpWidget(host(1000));
+    expect(find.text('Rs. 1,000'), findsOneWidget);
+
+    await tester.pumpWidget(host(2000));
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Rs. 1,000'), findsNothing);
+    expect(find.text('Rs. 2,000'), findsNothing);
+
+    await tester.pumpAndSettle();
+    expect(find.text('Rs. 2,000'), findsOneWidget);
   });
 }

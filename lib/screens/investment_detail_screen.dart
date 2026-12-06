@@ -10,6 +10,9 @@ import '../core/utils/currency_formatter.dart';
 import '../models/investment_model.dart';
 import '../providers/investment_provider.dart';
 import '../providers/settings_provider.dart';
+import '../widgets/animated_money.dart';
+import '../widgets/company_logo.dart';
+import '../widgets/company_overview.dart';
 import '../widgets/form_rows.dart';
 import '../widgets/gain_style.dart';
 import '../widgets/ui_kit.dart';
@@ -129,16 +132,17 @@ class InvestmentDetailScreen extends StatelessWidget {
           ('Symbol', item.symbol ?? ''),
           ('Shares', qty(item.quantity)),
           ('Bought at', money(item.buyPrice)),
-          ('Price today',
-              item.currentPrice == null ? 'Not yet' : money(item.currentPrice!)),
+          (
+            'Price today',
+            item.currentPrice == null ? 'Not yet' : money(item.currentPrice!)
+          ),
         ]);
       case InvestmentType.fixedDeposit:
         facts.addAll([
           ('Deposited', money(item.invested)),
           ('Interest', '${qty(item.interestRate ?? 0)}% a year'),
           ('Started', day(item.startDate)),
-          if (item.maturityDate != null)
-            ('Matures', day(item.maturityDate!)),
+          if (item.maturityDate != null) ('Matures', day(item.maturityDate!)),
           ('Earned so far', money(item.accruedInterest(now))),
           if (item.maturityValue != null)
             ('Pays at maturity', money(item.maturityValue!)),
@@ -147,19 +151,23 @@ class InvestmentDetailScreen extends StatelessWidget {
         facts.addAll([
           ('Weight', '${qty(item.quantity)} g'),
           ('Bought at', '${money(item.buyPrice)} per gram'),
-          ('Price today',
-              item.currentPrice == null
-                  ? 'Not set'
-                  : '${money(item.currentPrice!)} per gram'),
+          (
+            'Price today',
+            item.currentPrice == null
+                ? 'Not set'
+                : '${money(item.currentPrice!)} per gram'
+          ),
         ]);
       case InvestmentType.unitTrust:
         facts.addAll([
           ('Units', qty(item.quantity)),
           ('Bought at', '${money(item.buyPrice)} per unit'),
-          ('Price today',
-              item.currentPrice == null
-                  ? 'Not set'
-                  : '${money(item.currentPrice!)} per unit'),
+          (
+            'Price today',
+            item.currentPrice == null
+                ? 'Not set'
+                : '${money(item.currentPrice!)} per unit'
+          ),
         ]);
     }
     if (item.type != InvestmentType.fixedDeposit) {
@@ -168,8 +176,7 @@ class InvestmentDetailScreen extends StatelessWidget {
     }
 
     String? status;
-    if (item.type == InvestmentType.fixedDeposit &&
-        item.maturityDate != null) {
+    if (item.type == InvestmentType.fixedDeposit && item.maturityDate != null) {
       final left = item.maturityDate!.difference(now).inDays;
       status = left < 0
           ? 'Matured ${-left} ${-left == 1 ? 'day' : 'days'} ago'
@@ -180,7 +187,8 @@ class InvestmentDetailScreen extends StatelessWidget {
       status =
           'Price updated ${DateFormat('d MMM, h:mm a').format(item.priceUpdatedAt!)}';
     } else if (item.type.manualPrice && item.priceUpdatedAt != null) {
-      status = 'Price set ${DateFormat('d MMM yyyy').format(item.priceUpdatedAt!)}';
+      status =
+          'Price set ${DateFormat('d MMM yyyy').format(item.priceUpdatedAt!)}';
     }
 
     return Scaffold(
@@ -229,6 +237,13 @@ class InvestmentDetailScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
             child: Column(
               children: [
+                if (isStock && item.symbol != null) ...[
+                  CompanyLogo(
+                      path: item.logoPath,
+                      ticker: item.symbol!.split('.').first,
+                      size: 64),
+                  const SizedBox(height: 12),
+                ],
                 Text(
                   isStock && item.symbol != null
                       ? '${item.symbol!.split('.').first}  ·  ${item.name}'
@@ -242,13 +257,13 @@ class InvestmentDetailScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(
-                    money(item.valueAt(now)),
-                    maxLines: 1,
+                  child: AnimatedMoney(
+                    value: item.valueAt(now),
+                    symbol: symbol,
                     style: GoogleFonts.inter(
                       fontSize: 48,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -1.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -1.2,
                       color: AppUi.textPrimary(context),
                       fontFeatures: const [ui.FontFeature.tabularFigures()],
                     ),
@@ -271,7 +286,7 @@ class InvestmentDetailScreen extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.inter(
                             fontSize: 16,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                             color: color,
                             fontFeatures: const [
                               ui.FontFeature.tabularFigures()
@@ -282,7 +297,7 @@ class InvestmentDetailScreen extends StatelessWidget {
                     ],
                   ),
                 if (status != null) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(status,
                       style: GoogleFonts.inter(
                           fontSize: 14, color: AppUi.textSecondary(context))),
@@ -299,12 +314,10 @@ class InvestmentDetailScreen extends StatelessWidget {
                   for (var i = 0; i < facts.length; i++) ...[
                     if (i > 0)
                       Divider(
-                          height: 1,
-                          indent: 16,
-                          color: AppUi.border(context)),
+                          height: 1, indent: 16, color: AppUi.border(context)),
                     Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 14),
+                          horizontal: 16, vertical: 12),
                       child: Row(
                         children: [
                           Text(facts[i].$1,
@@ -318,7 +331,7 @@ class InvestmentDetailScreen extends StatelessWidget {
                               textAlign: TextAlign.end,
                               style: GoogleFonts.inter(
                                 fontSize: 15,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w500,
                                 color: AppUi.textPrimary(context),
                                 fontFeatures: const [
                                   ui.FontFeature.tabularFigures()
@@ -334,6 +347,15 @@ class InvestmentDetailScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (isStock && item.symbol != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+              child: CompanyOverview(
+                symbol: item.symbol!,
+                name: item.name,
+                logoPath: item.logoPath,
+              ),
+            ),
           if (item.type.manualPrice)
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),

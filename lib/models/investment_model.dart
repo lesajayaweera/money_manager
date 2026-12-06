@@ -86,6 +86,9 @@ class Investment {
   final String? note;
   final DateTime createdAt;
 
+  /// Where the company logo lives on the exchange's image server, stocks only.
+  final String? logoPath;
+
   const Investment({
     this.id,
     required this.type,
@@ -100,6 +103,7 @@ class Investment {
     this.maturityDate,
     this.note,
     required this.createdAt,
+    this.logoPath,
   });
 
   /// What was paid in.
@@ -156,6 +160,7 @@ class Investment {
     DateTime? maturityDate,
     String? note,
     DateTime? createdAt,
+    String? logoPath,
   }) =>
       Investment(
         id: id ?? this.id,
@@ -171,6 +176,7 @@ class Investment {
         maturityDate: maturityDate ?? this.maturityDate,
         note: note ?? this.note,
         createdAt: createdAt ?? this.createdAt,
+        logoPath: logoPath ?? this.logoPath,
       );
 
   Map<String, dynamic> toMap() => {
@@ -187,6 +193,7 @@ class Investment {
         'maturity_date': maturityDate?.toIso8601String(),
         'note': note,
         'created_at': createdAt.toIso8601String(),
+        'logo_path': logoPath,
       };
 
   factory Investment.fromMap(Map<String, dynamic> m) => Investment(
@@ -210,5 +217,6 @@ class Investment {
             : DateTime.tryParse(m['maturity_date'] as String),
         note: m['note'] as String?,
         createdAt: DateTime.parse(m['created_at'] as String),
+        logoPath: m['logo_path'] as String?,
       );
 }

@@ -8,6 +8,8 @@ import '../models/investment_model.dart';
 import '../providers/investment_provider.dart';
 import '../providers/settings_provider.dart';
 import '../services/cse_service.dart';
+import '../widgets/company_logo.dart';
+import '../widgets/company_overview.dart';
 import '../widgets/form_rows.dart';
 import '../widgets/ui_kit.dart';
 
@@ -33,6 +35,9 @@ class _AddInvestmentScreenState extends State<AddInvestmentScreen> {
   final _note = TextEditingController();
 
   String? _symbol;
+
+  /// The listing picked from the exchange, with its price and logo.
+  CseQuote? _quote;
   DateTime _start = DateTime.now();
   DateTime? _maturity;
   bool _saving = false;
@@ -122,6 +127,7 @@ class _AddInvestmentScreenState extends State<AddInvestmentScreen> {
     );
     if (picked == null) return;
     setState(() {
+      _quote = picked;
       _symbol = picked.symbol;
       _name.text = picked.name;
       if (_buyPrice.text.trim().isEmpty) _buyPrice.text = _plain(picked.price);
@@ -160,9 +166,13 @@ class _AddInvestmentScreenState extends State<AddInvestmentScreen> {
     final note = _note.text.trim();
     final isFd = _type == InvestmentType.fixedDeposit;
 
-    // A stock keeps the price it already had unless the user typed one.
+    // A stock picked from the list is saved with the price it was listed at,
+    // so Grow shows a value straight away. Otherwise it keeps the price it
+    // already had unless the user typed one.
     final typedPrice = _num(_currentPrice);
-    final double? price = isFd ? null : (typedPrice ?? e?.currentPrice);
+    final fresh = _quote?.symbol == _symbol ? _quote : null;
+    final double? price =
+        isFd ? null : (typedPrice ?? fresh?.price ?? e?.currentPrice);
 
     final item = Investment(
       id: e?.id,
@@ -172,19 +182,22 @@ class _AddInvestmentScreenState extends State<AddInvestmentScreen> {
       quantity: isFd ? 1 : _num(_quantity)!,
       buyPrice: _num(_buyPrice)!,
       currentPrice: price,
-      priceUpdatedAt: typedPrice != null ? DateTime.now() : e?.priceUpdatedAt,
+      priceUpdatedAt: (typedPrice != null || fresh != null)
+          ? DateTime.now()
+          : e?.priceUpdatedAt,
       interestRate: isFd ? _num(_rate) : null,
       startDate: _start,
       maturityDate: isFd ? _maturity : null,
       note: note.isEmpty ? null : note,
       createdAt: e?.createdAt ?? DateTime.now(),
+      logoPath: fresh?.logoPath ?? e?.logoPath,
     );
     try {
       if (_editing) {
         await provider.update(item);
       } else {
         await provider.add(item);
-        // A new stock has no price yet; fetch it in the background.
+        // Bring every stock's price up to date in the background.
         if (_type == InvestmentType.stock) provider.refreshPrices();
       }
       if (!mounted) return;
@@ -407,6 +420,15 @@ class _AddInvestmentScreenState extends State<AddInvestmentScreen> {
           padding: const EdgeInsets.only(top: 8, bottom: 24),
           children: [
             ...rows,
+            if (_type == InvestmentType.stock && _symbol != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                child: CompanyOverview(
+                  symbol: _symbol!,
+                  name: _name.text,
+                  logoPath: _quote?.logoPath ?? widget.existing?.logoPath,
+                ),
+              ),
             if (_maturityProblem != null) FormErrorText(_maturityProblem!),
             if (putIn != null)
               FormHintText(
@@ -420,7 +442,7 @@ class _AddInvestmentScreenState extends State<AddInvestmentScreen> {
               ),
             if (_type == InvestmentType.stock)
               const FormHintText(
-                'Today\'s price comes from the Colombo Stock Exchange and is looked up when you open Grow.',
+                'Prices and company details come from the Colombo Stock Exchange and stay up to date while Grow is open.',
                 padding: EdgeInsets.fromLTRB(20, 12, 20, 0),
               ),
             if (_type == InvestmentType.fixedDeposit)
@@ -576,6 +598,7 @@ class _StockPickerSheetState extends State<_StockPickerSheet> {
                       return FormSheetOption(
                         icon: Icons.show_chart_rounded,
                         color: AppUi.textSecondary(context),
+                        leading: CompanyLogo(path: s.logoPath, ticker: s.ticker),
                         title: '${s.ticker}  ·  ${s.name}',
                         subtitle: CurrencyFormatter.format(s.price,
                             symbol: symbolText),
