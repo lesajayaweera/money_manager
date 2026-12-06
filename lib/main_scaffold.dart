@@ -10,6 +10,7 @@ import 'providers/sms_draft_provider.dart';
 import 'providers/transaction_provider.dart';
 import 'providers/wallet_provider.dart';
 import 'screens/dashboard_screen.dart';
+import 'screens/notification_primer.dart';
 import 'screens/more_screen.dart';
 import 'screens/quick_add_transaction_sheet.dart';
 import 'screens/reports_screen.dart';
@@ -17,6 +18,7 @@ import 'screens/sms_capture_screen.dart';
 import 'screens/sms_review_inbox_screen.dart';
 import 'screens/transaction_history_screen.dart';
 import 'screens/transfer_money_screen.dart';
+import 'services/notification_service.dart';
 import 'widgets/ui_kit.dart';
 
 final GlobalKey<ScaffoldState> mainScaffoldKey = GlobalKey<ScaffoldState>();
@@ -37,7 +39,27 @@ class MainScaffoldState extends State<MainScaffold> {
   static const int timelineTab = 2;
   static const int moreTab = 3;
 
+  /// The shown main screen, so a tapped notification can switch its tab.
+  static MainScaffoldState? current;
+
   int _currentIndex = homeTab;
+
+  @override
+  void initState() {
+    super.initState();
+    current = this;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      NotificationService.instance.openPending();
+      NotificationPrimer.maybeShow(context);
+    });
+  }
+
+  @override
+  void dispose() {
+    if (current == this) current = null;
+    super.dispose();
+  }
 
   static final List<Widget> _screens = [
     const DashboardScreen(),

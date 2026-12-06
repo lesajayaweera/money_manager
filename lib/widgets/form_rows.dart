@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -505,6 +507,111 @@ class FormSegmented<T> extends StatelessWidget {
                       ),
                     ),
                   ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A form row with a round icon, a small label and an editable number (or
+/// text) beside it. Used where the value is typed straight into the row.
+class FormInputRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final TextEditingController controller;
+  final VoidCallback? onChanged;
+  final String? prefix;
+  final String? suffix;
+  final String hint;
+  final int maxLength;
+
+  /// Digits only, no decimal point.
+  final bool wholeNumber;
+
+  /// Free text instead of a number.
+  final bool text;
+  final TextInputAction textInputAction;
+
+  const FormInputRow({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.controller,
+    this.onChanged,
+    this.prefix,
+    this.suffix,
+    this.hint = '0',
+    this.maxLength = 12,
+    this.wholeNumber = false,
+    this.text = false,
+    this.textInputAction = TextInputAction.next,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final valueStyle = GoogleFonts.inter(
+      fontSize: 18,
+      color: AppUi.textPrimary(context),
+      fontFeatures: text ? null : const [ui.FontFeature.tabularFigures()],
+    );
+    final affix =
+        GoogleFonts.inter(fontSize: 18, color: AppUi.textHint(context));
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      child: Row(
+        children: [
+          FormRowIcon(icon),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: GoogleFonts.inter(
+                        fontSize: 14, color: AppUi.textSecondary(context))),
+                const SizedBox(height: 2),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    if (prefix != null) ...[
+                      ExcludeSemantics(child: Text(prefix!, style: affix)),
+                      const SizedBox(width: 6),
+                    ],
+                    Expanded(
+                      child: Semantics(
+                        label: label,
+                        child: TextField(
+                          controller: controller,
+                          style: valueStyle,
+                          keyboardType: text
+                              ? TextInputType.text
+                              : TextInputType.numberWithOptions(
+                                  decimal: !wholeNumber),
+                          textCapitalization: text
+                              ? TextCapitalization.words
+                              : TextCapitalization.none,
+                          textInputAction: textInputAction,
+                          inputFormatters: [
+                            if (!text)
+                              FilteringTextInputFormatter.allow(wholeNumber
+                                  ? RegExp(r'^\d*')
+                                  : RegExp(r'^\d*\.?\d{0,4}')),
+                            LengthLimitingTextInputFormatter(maxLength),
+                          ],
+                          onChanged: onChanged == null ? null : (_) => onChanged!(),
+                          decoration:
+                              bareInput(hintText: hint, hintStyle: affix),
+                        ),
+                      ),
+                    ),
+                    if (suffix != null)
+                      ExcludeSemantics(child: Text(suffix!, style: affix)),
+                  ],
+                ),
               ],
             ),
           ),

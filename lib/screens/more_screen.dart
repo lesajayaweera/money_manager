@@ -7,8 +7,10 @@ import '../providers/sms_draft_provider.dart';
 import '../widgets/ui_kit.dart';
 import 'budgets_screen.dart';
 import 'categories_screen.dart';
+import 'compound_interest_screen.dart';
 import 'financial_overview_screen.dart';
 import 'goals_screen.dart';
+import 'grow_screen.dart';
 import 'lends_borrowed_screen.dart';
 import 'monthly_plan_screen.dart';
 import 'otn_screen.dart';
@@ -130,6 +132,10 @@ class MoreScreen extends StatelessWidget {
                   () => _open(context, const FinancialOverviewScreen())),
               _Tile(Icons.timer_outlined, 'OT & Salary',
                   () => _open(context, const OtnScreen())),
+              _Tile(Icons.show_chart_rounded, 'Grow',
+                  () => _open(context, const GrowScreen())),
+              _Tile(Icons.trending_up_rounded, 'Compound Interest',
+                  () => _open(context, const CompoundInterestScreen())),
               _Tile(Icons.category_rounded, 'Categories',
                   () => _open(context, const CategoriesScreen())),
             ]),

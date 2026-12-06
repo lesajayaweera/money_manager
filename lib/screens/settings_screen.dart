@@ -7,6 +7,7 @@ import '../core/constants/app_colors.dart';
 import '../models/transaction_model.dart';
 import '../providers/budget_provider.dart';
 import '../providers/goal_provider.dart';
+import '../providers/investment_provider.dart';
 import '../providers/lend_borrow_provider.dart';
 import '../providers/otn_provider.dart';
 import '../providers/salary_plan_provider.dart';
@@ -15,6 +16,7 @@ import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../widgets/form_rows.dart';
 import '../widgets/ui_kit.dart';
+import 'notification_settings_screen.dart';
 import 'onboarding_screen.dart';
 
 /// App-wide choices: appearance, currency, the welcome tour, deleting data
@@ -132,6 +134,16 @@ class _SettingsScreenState extends State<SettingsScreen>
               label: 'Currency',
               value: '${currency.code} · ${currency.symbol}',
               onTap: () => _showCurrencySheet(context, settings),
+            ),
+            _Row(
+              icon: Icons.notifications_none_rounded,
+              label: 'Notifications',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const NotificationSettingsScreen(),
+                ),
+              ),
             ),
             _Row(
               icon: Icons.slideshow_outlined,
@@ -258,7 +270,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             )),
         content: Text(
           'This permanently deletes your transactions, accounts, budgets, '
-          'goals, lends and borrows, salary plans and OT logs from this '
+          'goals, lends and borrows, salary plans, OT logs and investments from this '
           "phone. It can't be undone.",
           style: GoogleFonts.inter(
             fontSize: 15,
@@ -298,6 +310,8 @@ class _SettingsScreenState extends State<SettingsScreen>
       await context.read<SalaryPlanProvider>().clearAllData();
       if (!context.mounted) return;
       await context.read<OtnProvider>().clearAllData();
+      if (!context.mounted) return;
+      await context.read<InvestmentProvider>().clearAllData();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
