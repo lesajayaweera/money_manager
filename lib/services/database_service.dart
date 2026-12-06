@@ -15,7 +15,7 @@ class DatabaseService {
   DatabaseService._internal();
 
   static const String _dbName = 'money_manager.db';
-  static const int _dbVersion = 19;
+  static const int _dbVersion = 20;
   static const String _tableName = 'transactions';
   static const String _draftsTable = 'sms_drafts';
 
@@ -381,6 +381,13 @@ class DatabaseService {
     }
     if (oldVersion < 19) {
       await _createInvestmentsTable(db);
+    }
+    if (oldVersion < 20) {
+      // Stocks keep the address of their logo. The table made just above
+      // already has the column, so a duplicate-column error is expected there.
+      try {
+        await db.execute('ALTER TABLE investments ADD COLUMN logo_path TEXT');
+      } catch (_) {}
     }
   }
 
@@ -1214,7 +1221,8 @@ class DatabaseService {
         start_date TEXT NOT NULL,
         maturity_date TEXT,
         note TEXT,
-        created_at TEXT NOT NULL
+        created_at TEXT NOT NULL,
+        logo_path TEXT
       )
     ''');
   }
@@ -1236,15 +1244,19 @@ class DatabaseService {
         where: 'id = ?', whereArgs: [investment.id]);
   }
 
-  /// Saves fresh prices for several holdings in one go.
-  Future<void> updateInvestmentPrices(
-      Map<int, double> pricesById, DateTime at) async {
+  /// Saves fresh prices (and logos, where known) for several holdings in one go.
+  Future<void> updateInvestmentPrices(Map<int, double> pricesById, DateTime at,
+      {Map<int, String> logosById = const {}}) async {
     final db = await database;
     final batch = db.batch();
     pricesById.forEach((id, price) {
       batch.update(
         'investments',
-        {'current_price': price, 'price_updated_at': at.toIso8601String()},
+        {
+          'current_price': price,
+          'price_updated_at': at.toIso8601String(),
+          if (logosById[id] != null) 'logo_path': logosById[id],
+        },
         where: 'id = ?',
         whereArgs: [id],
       );

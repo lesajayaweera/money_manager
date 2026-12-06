@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -5,10 +6,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
 import '../models/investment_model.dart';
 import '../providers/investment_provider.dart';
 import '../providers/settings_provider.dart';
+import '../widgets/animated_money.dart';
+import '../widgets/company_logo.dart';
 import '../widgets/form_rows.dart';
 import '../widgets/gain_style.dart';
 import '../widgets/ui_kit.dart';
@@ -24,15 +28,35 @@ class GrowScreen extends StatefulWidget {
   State<GrowScreen> createState() => _GrowScreenState();
 }
 
-class _GrowScreenState extends State<GrowScreen> {
+class _GrowScreenState extends State<GrowScreen> with WidgetsBindingObserver {
+  /// How often prices are looked up while this page is open.
+  static const _every = Duration(seconds: 30);
+  Timer? _timer;
+
+  void _refresh() {
+    if (!mounted) return;
+    context.read<InvestmentProvider>().refreshIfStale(maxAge: _every);
+  }
+
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final p = context.read<InvestmentProvider>();
-      if (p.hasStocks && p.lastRefresh == null) p.refreshPrices();
-    });
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
+    _timer = Timer.periodic(_every, (_) => _refresh());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from another app: the prices may have moved a lot since.
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _add(InvestmentType type) async {
@@ -72,6 +96,19 @@ class _GrowScreenState extends State<GrowScreen> {
     final symbol = context.watch<SettingsProvider>().currencySymbol;
     final now = DateTime.now();
     final empty = provider.items.isEmpty;
+
+    // Each kind held gets a shade, darkest for the biggest share. The same
+    // shade marks it in the bar and in its group heading.
+    final worth = <InvestmentType, double>{
+      for (final t in InvestmentType.values)
+        if (provider.ofType(t).isNotEmpty) t: provider.valueOfType(t, now),
+    };
+    final ranked = worth.keys.toList()
+      ..sort((a, b) => worth[b]!.compareTo(worth[a]!));
+    final shades = <InvestmentType, double>{
+      for (var i = 0; i < ranked.length; i++)
+        ranked[i]: const [1.0, 0.6, 0.36, 0.2][i.clamp(0, 3)],
+    };
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
@@ -120,8 +157,10 @@ class _GrowScreenState extends State<GrowScreen> {
                         percent: provider.totalGainPercent(now),
                         symbol: symbol,
                       ),
-                      if (provider.hasStocks)
-                        _PriceStatus(provider: provider),
+                      if (provider.hasStocks) _PriceStatus(provider: provider),
+                      if (ranked.length > 1)
+                        _AllocationBar(
+                            kinds: ranked, worth: worth, shades: shades),
                       for (final type in InvestmentType.values)
                         if (provider.ofType(type).isNotEmpty)
                           _Group(
@@ -132,11 +171,13 @@ class _GrowScreenState extends State<GrowScreen> {
                                 ? 0
                                 : provider.valueOfType(type, now) /
                                     provider.totalValue(now),
+                            shade: shades[type] ?? 1,
+                            showKey: ranked.length > 1,
                             symbol: symbol,
                             now: now,
                           ),
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 28, 20, 0),
+                        padding: const EdgeInsets.fromLTRB(20, 32, 20, 0),
                         child: PillButton(
                           label: 'Add investment',
                           icon: Icons.add_rounded,
@@ -178,14 +219,13 @@ class _EmptyState extends StatelessWidget {
               Text(
                 'Keep track of what you invest in',
                 style: GoogleFonts.inter(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.5,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w500,
                   height: 1.2,
                   color: AppUi.textPrimary(context),
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Text(
                 'Add what you hold and see what it is worth today, in one place.',
                 style: GoogleFonts.inter(
@@ -197,8 +237,7 @@ class _EmptyState extends StatelessWidget {
           ),
         ),
         for (final t in InvestmentType.values) ...[
-          Divider(
-              height: 1, indent: 20, color: AppUi.border(context)),
+          Divider(height: 1, indent: 20, color: AppUi.border(context)),
           FormSheetOption(
             icon: t.icon,
             color: AppUi.textSecondary(context),
@@ -241,13 +280,13 @@ class _Summary extends StatelessWidget {
           const SizedBox(height: 8),
           FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              CurrencyFormatter.format(value, symbol: symbol),
-              maxLines: 1,
+            child: AnimatedMoney(
+              value: value,
+              symbol: symbol,
               style: GoogleFonts.inter(
                 fontSize: 48,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -1.5,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -1.2,
                 color: AppUi.textPrimary(context),
                 fontFeatures: const [ui.FontFeature.tabularFigures()],
               ),
@@ -265,7 +304,7 @@ class _Summary extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                     fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: color,
                     fontFeatures: const [ui.FontFeature.tabularFigures()],
                   ),
@@ -285,23 +324,34 @@ class _Summary extends StatelessWidget {
   }
 }
 
-/// One line under the summary about how fresh the stock prices are.
+/// One line under the summary about how fresh the stock prices are. The dot
+/// is green when they were updated in the last two minutes, grey when they
+/// are older and red when the last update failed.
 class _PriceStatus extends StatelessWidget {
   final InvestmentProvider provider;
   const _PriceStatus({required this.provider});
 
   @override
   Widget build(BuildContext context) {
-    final muted = AppUi.textSecondary(context);
-    final style = GoogleFonts.inter(fontSize: 13, color: muted);
+    final style =
+        GoogleFonts.inter(fontSize: 13, color: AppUi.textSecondary(context));
+    final last = provider.lastRefresh;
+    final fresh = last != null && DateTime.now().difference(last).inMinutes < 2;
+
+    Widget dot(Color color) => Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        );
+
     final Widget child;
     if (provider.refreshing) {
       child = Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           const SizedBox(
-              width: 14,
-              height: 14,
+              width: 12,
+              height: 12,
               child: CircularProgressIndicator(strokeWidth: 2)),
           const SizedBox(width: 8),
           Text('Updating stock prices', style: style),
@@ -312,33 +362,95 @@ class _PriceStatus extends StatelessWidget {
         alignment: WrapAlignment.center,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: dot(AppUi.errorText(context)),
+          ),
           Text("Couldn't update stock prices. ${provider.refreshError}. ",
               textAlign: TextAlign.center, style: style),
           InkWell(
             onTap: provider.refreshPrices,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Text('Try again',
-                  style: style.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppUi.textPrimary(context))),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+              child: Center(
+                widthFactor: 1,
+                child: Text('Try again',
+                    style: style.copyWith(
+                        fontWeight: FontWeight.w500,
+                        color: AppUi.textPrimary(context))),
+              ),
             ),
           ),
         ],
       );
-    } else if (provider.lastRefresh != null) {
-      child = Text(
-        'Stock prices from the Colombo Stock Exchange, ${DateFormat('d MMM, h:mm a').format(provider.lastRefresh!)}',
-        textAlign: TextAlign.center,
-        style: style,
+    } else if (last != null) {
+      child = Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          dot(fresh ? AppColors.income : AppUi.textHint(context)),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Text(
+              'Prices from the Colombo Stock Exchange, updated ${DateFormat('h:mm a').format(last)}',
+              textAlign: TextAlign.center,
+              style: style,
+            ),
+          ),
+        ],
       );
     } else {
       child = Text('Stock prices not updated yet. Pull down to update.',
           textAlign: TextAlign.center, style: style);
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
+      padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
       child: Semantics(liveRegion: true, child: child),
+    );
+  }
+}
+
+/// The share of what you hold in each kind, as one bar.
+class _AllocationBar extends StatelessWidget {
+  final List<InvestmentType> kinds;
+  final Map<InvestmentType, double> worth;
+  final Map<InvestmentType, double> shades;
+  const _AllocationBar(
+      {required this.kinds, required this.worth, required this.shades});
+
+  @override
+  Widget build(BuildContext context) {
+    final total = worth.values.fold(0.0, (a, b) => a + b);
+    if (total <= 0) return const SizedBox.shrink();
+    final ink = AppUi.textPrimary(context);
+    final label = [
+      for (final k in kinds) '${k.label} ${(worth[k]! / total * 100).round()}%'
+    ].join(', ');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+      child: Semantics(
+        label: 'Share of your investments: $label',
+        excludeSemantics: true,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: SizedBox(
+            height: 8,
+            child: Row(
+              children: [
+                for (var i = 0; i < kinds.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 2),
+                  Expanded(
+                    flex: (worth[kinds[i]]! / total * 1000)
+                        .round()
+                        .clamp(1, 1000),
+                    child: ColoredBox(
+                        color: ink.withValues(alpha: shades[kinds[i]] ?? 1)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -348,6 +460,8 @@ class _Group extends StatelessWidget {
   final List<Investment> items;
   final double total;
   final double share;
+  final double shade;
+  final bool showKey;
   final String symbol;
   final DateTime now;
 
@@ -356,6 +470,8 @@ class _Group extends StatelessWidget {
     required this.items,
     required this.total,
     required this.share,
+    required this.shade,
+    required this.showKey,
     required this.symbol,
     required this.now,
   });
@@ -363,20 +479,32 @@ class _Group extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
             child: Row(
               children: [
+                if (showKey) ...[
+                  Container(
+                    width: 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color:
+                          AppUi.textPrimary(context).withValues(alpha: shade),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
                 Expanded(
                   child: Text(
                     type.label,
                     style: GoogleFonts.inter(
                       fontSize: 16,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                       color: AppUi.textPrimary(context),
                     ),
                   ),
@@ -400,9 +528,7 @@ class _Group extends StatelessWidget {
                 for (var i = 0; i < items.length; i++) ...[
                   if (i > 0)
                     Divider(
-                        height: 1,
-                        indent: 16,
-                        color: AppUi.border(context)),
+                        height: 1, indent: 72, color: AppUi.border(context)),
                   _Row(item: items[i], symbol: symbol, now: now),
                 ],
               ],
@@ -455,9 +581,15 @@ class _Row extends StatelessWidget {
         builder: (_) => InvestmentDetailScreen(id: item.id!),
       )),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
+            if (item.type == InvestmentType.stock)
+              CompanyLogo(path: item.logoPath, ticker: title, size: 44)
+            else
+              IconTile(
+                  icon: item.type.icon, color: AppUi.textSecondary(context)),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -467,7 +599,7 @@ class _Row extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.inter(
                           fontSize: 16,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                           color: AppUi.textPrimary(context))),
                   if (sub.isNotEmpty) ...[
                     const SizedBox(height: 2),
@@ -475,8 +607,7 @@ class _Row extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
-                            fontSize: 13,
-                            color: AppUi.textSecondary(context))),
+                            fontSize: 13, color: AppUi.textSecondary(context))),
                   ],
                 ],
               ),
@@ -485,11 +616,12 @@ class _Row extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(
-                  CurrencyFormatter.format(item.valueAt(now), symbol: symbol),
+                AnimatedMoney(
+                  value: item.valueAt(now),
+                  symbol: symbol,
                   style: GoogleFonts.inter(
                     fontSize: 16,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: AppUi.textPrimary(context),
                     fontFeatures: const [ui.FontFeature.tabularFigures()],
                   ),
@@ -501,7 +633,7 @@ class _Row extends StatelessWidget {
                       : signedPercent(item.gainPercentAt(now)),
                   style: GoogleFonts.inter(
                     fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w500,
                     color: waiting ? AppUi.textHint(context) : color,
                   ),
                 ),

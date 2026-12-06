@@ -233,6 +233,9 @@ class FormSheetOption extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  /// Replaces the round icon, for example with a company logo.
+  final Widget? leading;
+
   const FormSheetOption({
     super.key,
     required this.icon,
@@ -241,6 +244,7 @@ class FormSheetOption extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.subtitle,
+    this.leading,
   });
 
   @override
@@ -254,15 +258,16 @@ class FormSheetOption extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           child: Row(
             children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.16),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: color, size: 22),
-              ),
+              leading ??
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, color: color, size: 22),
+                  ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
