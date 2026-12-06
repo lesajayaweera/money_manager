@@ -8,13 +8,14 @@ import '../models/wallet_model.dart';
 import '../models/budget_model.dart';
 import '../models/sms_draft_model.dart';
 import '../models/category_model.dart';
+import '../models/investment_model.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._internal();
   DatabaseService._internal();
 
   static const String _dbName = 'money_manager.db';
-  static const int _dbVersion = 18;
+  static const int _dbVersion = 19;
   static const String _tableName = 'transactions';
   static const String _draftsTable = 'sms_drafts';
 
@@ -157,6 +158,8 @@ class DatabaseService {
 
     await _createSmsDraftsTable(db);
     await _createCategoriesTable(db);
+
+    await _createInvestmentsTable(db);
 
     // Seed with sample data
     await _seedSampleData(db);
@@ -375,6 +378,9 @@ class DatabaseService {
     if (oldVersion < 18) {
       // Categories used to live only in memory; keep them from now on.
       await _createCategoriesTable(db);
+    }
+    if (oldVersion < 19) {
+      await _createInvestmentsTable(db);
     }
   }
 
@@ -1189,5 +1195,70 @@ class DatabaseService {
   Future<void> clearAllSmsDrafts() async {
     final db = await database;
     await db.delete(_draftsTable);
+  }
+
+  // ---- Investments (Grow) ----
+
+  Future<void> _createInvestmentsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS investments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        type TEXT NOT NULL,
+        name TEXT NOT NULL,
+        symbol TEXT,
+        quantity REAL NOT NULL,
+        buy_price REAL NOT NULL,
+        current_price REAL,
+        price_updated_at TEXT,
+        interest_rate REAL,
+        start_date TEXT NOT NULL,
+        maturity_date TEXT,
+        note TEXT,
+        created_at TEXT NOT NULL
+      )
+    ''');
+  }
+
+  Future<List<Investment>> getAllInvestments() async {
+    final db = await database;
+    final rows = await db.query('investments', orderBy: 'created_at DESC');
+    return rows.map(Investment.fromMap).toList();
+  }
+
+  Future<int> insertInvestment(Investment investment) async {
+    final db = await database;
+    return db.insert('investments', investment.toMap()..remove('id'));
+  }
+
+  Future<void> updateInvestment(Investment investment) async {
+    final db = await database;
+    await db.update('investments', investment.toMap(),
+        where: 'id = ?', whereArgs: [investment.id]);
+  }
+
+  /// Saves fresh prices for several holdings in one go.
+  Future<void> updateInvestmentPrices(
+      Map<int, double> pricesById, DateTime at) async {
+    final db = await database;
+    final batch = db.batch();
+    pricesById.forEach((id, price) {
+      batch.update(
+        'investments',
+        {'current_price': price, 'price_updated_at': at.toIso8601String()},
+        where: 'id = ?',
+        whereArgs: [id],
+      );
+    });
+    await batch.commit(noResult: true);
+  }
+
+  Future<void> deleteInvestment(int id) async {
+    final db = await database;
+    await db.delete('investments', where: 'id = ?', whereArgs: [id]);
+  }
+
+  Future<void> clearAllInvestments() async {
+    final db = await database;
+    await db.delete('investments');
   }
 }

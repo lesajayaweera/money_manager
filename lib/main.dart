@@ -10,7 +10,9 @@ import 'main_scaffold.dart';
 import 'providers/budget_provider.dart';
 import 'providers/category_provider.dart';
 import 'providers/goal_provider.dart';
+import 'providers/investment_provider.dart';
 import 'providers/lend_borrow_provider.dart';
+import 'providers/notification_settings_provider.dart';
 import 'providers/otn_provider.dart';
 import 'providers/salary_plan_provider.dart';
 import 'providers/settings_provider.dart';
@@ -20,6 +22,9 @@ import 'providers/wallet_provider.dart';
 import 'screens/onboarding_screen.dart';
 import 'services/budget_alert_service.dart';
 import 'services/database_service.dart';
+import 'services/notification_lifecycle_host.dart';
+import 'services/notification_router.dart';
+import 'services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,6 +35,10 @@ Future<void> main() async {
   ]);
 
   await DatabaseService.instance.initialize();
+
+  // Local reminders; a tapped one opens its screen.
+  NotificationRouter.install();
+  await NotificationService.instance.init();
 
   final prefs = await SharedPreferences.getInstance();
 
@@ -90,6 +99,12 @@ class MoneyManagerApp extends StatelessWidget {
           create: (_) => OtnProvider()..load(),
         ),
         ChangeNotifierProvider(
+          create: (_) => InvestmentProvider()..load(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => NotificationSettingsProvider()..load(),
+        ),
+        ChangeNotifierProvider(
           create: (context) => SmsDraftProvider()
             // New or updated bank accounts from SMS show up in Accounts.
             ..onAccountsChanged =
@@ -117,7 +132,11 @@ class MoneyManagerApp extends StatelessWidget {
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: overlayStyle,
             child: MaterialApp(
+              navigatorKey: rootNavigatorKey,
               scaffoldMessengerKey: rootMessengerKey,
+              // Keeps reminders planned as the app opens and closes.
+              builder: (context, child) =>
+                  NotificationLifecycleHost(child: child ?? const SizedBox()),
               title: 'Money Manager',
               debugShowCheckedModeBanner: false,
               theme: AppTheme.lightTheme,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -5,6 +7,7 @@ import '../core/constants/app_colors.dart';
 import '../core/utils/currency_formatter.dart';
 import '../models/transaction_model.dart';
 import 'database_service.dart';
+import 'notification_service.dart';
 
 /// Lets non-widget code (providers) show a snack bar anywhere in the app.
 final GlobalKey<ScaffoldMessengerState> rootMessengerKey =
@@ -73,6 +76,9 @@ class BudgetAlertService {
       }
 
       if (message == null) return;
+      // When the app is not on screen, say it as a notification instead.
+      unawaited(NotificationService.instance
+          .showBudgetAlert(over: severe, body: message));
       rootMessengerKey.currentState?.showSnackBar(
         SnackBar(
           content: Row(
