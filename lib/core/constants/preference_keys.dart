@@ -25,8 +25,8 @@ class PreferenceKeys {
   static const String notifQuietStartMinutes = 'notif_quiet_start_minutes';
   static const String notifQuietEndMinutes = 'notif_quiet_end_minutes';
 
-  /// The one-time "turn on reminders" prompt was shown (answered or not).
-  static const String notifPrimerShown = 'notif_primer_shown';
+  /// Notification permission was asked for once on opening the app.
+  static const String notifPermissionAsked = 'notif_permission_asked';
 
   /// When the last spending-pace notice was (or will be) delivered, as an
   /// ISO 8601 string; keeps that notice to about once a week.

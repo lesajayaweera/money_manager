@@ -10,6 +10,26 @@ class GoalProvider extends ChangeNotifier {
   bool _isLoading = false;
   String? _error;
 
+  GoalProvider() {
+    _db.balanceRevision.addListener(_reloadSaved);
+  }
+
+  @override
+  void dispose() {
+    _db.balanceRevision.removeListener(_reloadSaved);
+    super.dispose();
+  }
+
+  /// A savings transaction edited or deleted elsewhere changes a goal's total.
+  Future<void> _reloadSaved() async {
+    try {
+      _goals = await _db.getAllGoals();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Could not reload goals: $e');
+    }
+  }
+
   List<GoalModel> get goals => _goals;
   bool get isLoading => _isLoading;
   String? get error => _error;
@@ -57,8 +77,14 @@ class GoalProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteGoal(int id) async {
+  /// How much of the goal's savings can be put back into accounts.
+  Future<double> returnableSavings(int id) => _db.getGoalLinkedTotal(id);
+
+  /// With [returnSavings], the goal's savings transactions are removed too,
+  /// putting the money back; otherwise they stay as money spent.
+  Future<void> deleteGoal(int id, {bool returnSavings = false}) async {
     try {
+      if (returnSavings) await _db.deleteTransactionsByGoalId(id);
       await _db.deleteGoal(id);
       _goals.removeWhere((g) => g.id == id);
       notifyListeners();
@@ -69,9 +95,8 @@ class GoalProvider extends ChangeNotifier {
     }
   }
 
-  /// Adds savings to a goal AND creates an expense transaction so the
-  /// amount is properly deducted from the overall balance.
-  /// If [walletName] is provided, also deducts from that wallet's balance.
+  /// Adds savings to a goal and records the expense transaction for it, which
+  /// takes the money out of [walletName] when one is given.
   Future<void> addSavings(
     GoalSavingsEntry entry, {
     String goalName = 'Goal',
@@ -81,34 +106,22 @@ class GoalProvider extends ChangeNotifier {
       // 1. Record the goal savings entry
       await _db.addGoalSavings(entry);
 
-      // 2. Create an expense transaction to deduct from balance
-      final tx = TransactionModel(
-        title: 'Savings – $goalName',
-        amount: entry.amount,
-        type: TransactionType.expense,
-        category: 'Goals',
-        date: entry.date,
-        note: entry.note ?? 'Added to goal: $goalName',
-        walletName: walletName ?? '',
+      // 2. Record the expense, linked to the goal
+      await _db.insertTransaction(
+        TransactionModel(
+          title: 'Savings – $goalName',
+          amount: entry.amount,
+          type: TransactionType.expense,
+          category: 'Goals',
+          date: entry.date,
+          note: entry.note ?? 'Added to goal: $goalName',
+          walletName: walletName ?? '',
+        ),
+        goalId: entry.goalId,
       );
-      await _db.insertTransaction(tx);
 
-      // 3. Deduct from the chosen wallet balance if specified
-      if (walletName != null && walletName.isNotEmpty) {
-        final wallets = await _db.getAllWallets();
-        final wallet = wallets.where((w) => w.name == walletName).toList();
-        if (wallet.isNotEmpty) {
-          final w = wallet.first;
-          final updated = w.copyWith(
-            balance: w.balance - entry.amount,
-          );
-          await _db.updateWallet(updated);
-        }
-      }
-
-      // 4. Refresh goals from DB to get updated saved_amount
-      final updatedGoals = await _db.getAllGoals();
-      _goals = updatedGoals;
+      // 3. Refresh goals from DB to get updated saved_amount
+      _goals = await _db.getAllGoals();
       notifyListeners();
     } catch (e) {
       _error = e.toString();

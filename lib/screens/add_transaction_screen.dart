@@ -239,7 +239,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
     setState(() => _isSaving = true);
 
     final provider = context.read<TransactionProvider>();
-    final wallets = context.read<WalletProvider>();
     final old = widget.editTransaction;
     final note = _noteController.text.trim();
 
@@ -257,15 +256,11 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
         smsBody: old?.smsBody,
       );
 
+      // Saving also moves the money in or out of the account.
       if (old != null) {
         await provider.updateTransaction(tx);
-        // Take the old amount back out of its account, then apply the new
-        // one, so changing the account or the type moves the money too.
-        await _applyToWallet(wallets, old.walletName, old.type, -old.amount);
-        await _applyToWallet(wallets, _walletName, _type, amount);
       } else {
         await provider.addTransaction(tx);
-        await _applyToWallet(wallets, _walletName, _type, amount);
       }
 
       if (mounted) Navigator.of(context).pop(true);
@@ -278,18 +273,6 @@ class _AddTransactionScreenState extends State<AddTransactionScreen> {
             style: GoogleFonts.inter(fontSize: 14)),
       ));
     }
-  }
-
-  /// Adds [amount] to the account as income, or takes it out as an expense.
-  /// A negative amount undoes an earlier one.
-  static Future<void> _applyToWallet(WalletProvider wallets, String name,
-      TransactionType type, double amount) async {
-    if (name.isEmpty || amount == 0) return;
-    final i = wallets.wallets.indexWhere((w) => w.name == name);
-    if (i < 0) return;
-    final w = wallets.wallets[i];
-    final change = type == TransactionType.income ? amount : -amount;
-    await wallets.updateWallet(w.copyWith(balance: w.balance + change));
   }
 
   // ── Labels ─────────────────────────────────────────────────────────────────

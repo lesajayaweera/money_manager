@@ -187,7 +187,10 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
     }
 
     final txProvider = ctx.read<TransactionProvider>();
-    final walletProvider = ctx.read<WalletProvider>();
+    final wallets = ctx.read<WalletProvider>().wallets;
+    final walletName = _selectedWallet.isNotEmpty
+        ? _selectedWallet
+        : (wallets.isEmpty ? 'Cash' : wallets.first.name);
 
     final tx = TransactionModel(
       title: _selectedCategory!.name,
@@ -196,22 +199,11 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
       category: _selectedCategory!.name,
       date: DateTime.now(),
       note: null,
-      walletName: _selectedWallet.isEmpty ? 'Cash' : _selectedWallet,
+      walletName: walletName,
     );
 
     try {
       await txProvider.addTransaction(tx);
-      final wallets = walletProvider.wallets;
-      if (wallets.isNotEmpty) {
-        final wallet = wallets.firstWhere(
-          (w) => w.name == tx.walletName,
-          orElse: () => wallets.first,
-        );
-        final newBalance = widget.type == TransactionType.income
-            ? wallet.balance + _amount
-            : wallet.balance - _amount;
-        await walletProvider.updateWallet(wallet.copyWith(balance: newBalance));
-      }
       if (ctx.mounted) {
         Navigator.pop(ctx, true);
         ScaffoldMessenger.of(ctx).showSnackBar(

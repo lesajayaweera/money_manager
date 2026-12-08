@@ -11,6 +11,7 @@ import '../models/category_model.dart';
 import '../models/sms_draft_model.dart';
 import '../models/transaction_model.dart';
 import '../models/wallet_model.dart';
+import '../services/balance_rules.dart';
 import '../providers/category_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/sms_draft_provider.dart';
@@ -242,7 +243,8 @@ class _TodayCard extends StatelessWidget {
               ),
               const Spacer(),
               Text(
-                _money(context, summary.totalBalance),
+                // What the accounts hold, the same total as Accounts.
+                _money(context, context.watch<WalletProvider>().totalBalance),
                 style: GoogleFonts.inter(
                   fontSize: 15,
                   fontWeight: FontWeight.w600,
@@ -1264,7 +1266,8 @@ class _DashboardDraftEditSheetState extends State<_DashboardDraftEditSheet> {
       await walletProvider.transferBetweenWallets(
         fromId: from.id!,
         toId: to.id!,
-        adjustFrom: !from.tracksSms,
+        adjustFrom:
+            !BalanceRules.alreadyCounted(from, _date ?? DateTime.now()),
         amount: amount,
         date: _date ?? DateTime.now(),
         note: SmsDraftProvider.describe(updated),

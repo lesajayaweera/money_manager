@@ -44,6 +44,8 @@ class InsightsService {
 
     final List<FinancialInsight> insights = [];
 
+    allTransactions = allTransactions.where((t) => !t.isLoan).toList();
+
     final currentMonthTxs = allTransactions
         .where((t) =>
             t.date.isAfter(

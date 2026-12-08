@@ -82,12 +82,7 @@ class WeeklyStats {
     var entries = 0;
     final byCategory = <String, double>{};
     for (final t in transactions) {
-      if (!t.isExpense ||
-          t.lendBorrowId != null ||
-          t.category == 'Lent' ||
-          t.category == 'Borrowed') {
-        continue;
-      }
+      if (!t.isExpense || t.isLoan) continue;
       spent += t.amount;
       entries++;
       byCategory[t.category] = (byCategory[t.category] ?? 0) + t.amount;

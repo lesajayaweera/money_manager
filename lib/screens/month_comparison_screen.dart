@@ -103,8 +103,8 @@ class _MonthComparisonScreenState extends State<MonthComparisonScreen> {
     final dividerColor =
         Theme.of(context).dividerTheme.color ?? const Color(0xFFF0F0F0);
 
-    final txsA = _txsInMonth(provider.allTransactions, _monthA);
-    final txsB = _txsInMonth(provider.allTransactions, _monthB);
+    final txsA = _txsInMonth(provider.spendingTransactions, _monthA);
+    final txsB = _txsInMonth(provider.spendingTransactions, _monthB);
     final sumA = _sum(txsA);
     final sumB = _sum(txsB);
 

@@ -36,6 +36,11 @@ class TransactionModel {
   bool get isIncome => type == TransactionType.income;
   bool get isExpense => type == TransactionType.expense;
 
+  /// Money lent, borrowed or paid back. It moves an account's balance but is
+  /// neither income nor spending, so totals and reports leave it out.
+  bool get isLoan =>
+      lendBorrowId != null || category == 'Lent' || category == 'Borrowed';
+
   double get signedAmount => isIncome ? amount : -amount;
 
   /// Headline shown in transaction lists: the note (user description) when

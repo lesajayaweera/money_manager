@@ -9,17 +9,22 @@ import '../models/budget_model.dart';
 import '../models/sms_draft_model.dart';
 import '../models/category_model.dart';
 import '../models/investment_model.dart';
+import 'balance_rules.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._internal();
   DatabaseService._internal();
 
   static const String _dbName = 'money_manager.db';
-  static const int _dbVersion = 20;
+  static const int _dbVersion = 22;
   static const String _tableName = 'transactions';
   static const String _draftsTable = 'sms_drafts';
 
   Database? _db;
+
+  /// Goes up whenever a saved transaction is added, changed or removed, so
+  /// whoever holds account balances or goals knows to reload them.
+  final ValueNotifier<int> balanceRevision = ValueNotifier<int>(0);
 
   Future<Database> get database async {
     _db ??= await _initDb();
@@ -55,6 +60,8 @@ class DatabaseService {
         wallet_name TEXT NOT NULL DEFAULT 'Cash',
         lend_borrow_id INTEGER,
         sms_body TEXT,
+        balance_applied INTEGER NOT NULL DEFAULT 1,
+        goal_id INTEGER,
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
       )
     ''');
@@ -161,8 +168,8 @@ class DatabaseService {
 
     await _createInvestmentsTable(db);
 
-    // Seed with sample data
-    await _seedSampleData(db);
+    // A new install starts with an empty Cash account and no entries.
+    await _seedCashWallet(db);
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -185,7 +192,9 @@ class DatabaseService {
     if (oldVersion < 4) {
       // Schema was mixed up with createdAt vs created_at, drop and recreate for a clean slate
       await db.execute('DROP TABLE IF EXISTS $_tableName');
+      // This builds the whole current schema, so no later step applies.
       await _onCreate(db, newVersion);
+      return;
     }
     if (oldVersion < 5) {
       // Add goals and lend_borrow tables
@@ -253,8 +262,8 @@ class DatabaseService {
           created_at TEXT NOT NULL
         )
       ''');
-      // Seed sample wallets for existing users
-      await _seedSampleWallets(db);
+      // Give existing users their Cash account.
+      await _seedCashWallet(db);
     }
     if (oldVersion < 7) {
       try {
@@ -389,6 +398,94 @@ class DatabaseService {
         await db.execute('ALTER TABLE investments ADD COLUMN logo_path TEXT');
       } catch (_) {}
     }
+    if (oldVersion < 21) {
+      await _addBalanceTracking(db);
+    }
+    if (oldVersion < 22) {
+      await _removeFormerSamples(db);
+    }
+  }
+
+  /// Early versions started every install with these made-up entries, as rows
+  /// 1 to 5 in this order. They never changed an account balance.
+  static const List<
+          ({
+            String title,
+            double amount,
+            String type,
+            String category,
+            String? note
+          })> _formerSamples = [
+    (
+      title: 'Salary',
+      amount: 120000,
+      type: 'income',
+      category: 'Salary',
+      note: 'Monthly salary'
+    ),
+    (
+      title: 'Freelance Work',
+      amount: 20000,
+      type: 'income',
+      category: 'Freelance',
+      note: 'Client project'
+    ),
+    (
+      title: 'Electricity Bill',
+      amount: 2500,
+      type: 'expense',
+      category: 'Bills',
+      note: null
+    ),
+    (
+      title: 'Transport',
+      amount: 300,
+      type: 'expense',
+      category: 'Transport',
+      note: 'Auto rickshaw'
+    ),
+    (
+      title: 'Food',
+      amount: 500,
+      type: 'expense',
+      category: 'Food',
+      note: 'Lunch'
+    ),
+  ];
+
+  /// Records, for each transaction, whether it moved an account balance, so
+  /// deleting or editing it undoes exactly what it did. Also links goal
+  /// savings to their goal.
+  Future<void> _addBalanceTracking(Database db) async {
+    for (final sql in [
+      'ALTER TABLE $_tableName ADD COLUMN balance_applied INTEGER NOT NULL DEFAULT 1',
+      'ALTER TABLE $_tableName ADD COLUMN goal_id INTEGER',
+    ]) {
+      try {
+        await db.execute(sql);
+      } catch (_) {
+        // Column already exists.
+      }
+    }
+    // Entries saved from bank messages did not move a balance before.
+    await db.rawUpdate('UPDATE $_tableName SET balance_applied = 0 '
+        "WHERE sms_body IS NOT NULL AND sms_body != ''");
+    for (final s in _formerSamples) {
+      await db.rawUpdate(
+        'UPDATE $_tableName SET balance_applied = 0 '
+        'WHERE id <= 5 AND title = ? AND amount = ? AND '
+        '${s.note == null ? 'note IS NULL' : 'note = ?'}',
+        [s.title, s.amount, if (s.note != null) s.note],
+      );
+    }
+    for (final saving in await db.query('goal_savings')) {
+      await db.rawUpdate(
+        'UPDATE $_tableName SET goal_id = ? WHERE id = '
+        '(SELECT id FROM $_tableName WHERE goal_id IS NULL '
+        "AND category = 'Goals' AND amount = ? AND date = ? LIMIT 1)",
+        [saving['goal_id'], saving['amount'], saving['date']],
+      );
+    }
   }
 
   /// Creates the categories table and fills it with the built-in categories
@@ -452,116 +549,173 @@ class DatabaseService {
     ''');
   }
 
-  Future<void> _seedSampleWallets(Database db) async {
-    final now = DateTime.now().toIso8601String();
-    // Color integers: 0xFFRRGGBB format (ARGB)
-    // 0xFF00B894 = green, 0xFFE17055 = orange, 0xFF6C5CE7 = purple,
-    // 0xFF0984E3 = blue, 0xFFFDAA3D = yellow
-    final wallets = [
-      {
-        'name': 'Cash',
-        'type': 'cash',
-        'balance': 0.0,
-        'icon_code_point': Icons.account_balance_wallet_rounded.codePoint,
-        'color_value': 0xFF00B894,
-        'note': null,
-        'include_in_total': 1,
-        'status': 'available',
-        'created_at': now,
-      }
-    ];
-    for (final w in wallets) {
-      await db.insert('wallets', w);
+  /// Takes the made-up entries out of databases that still hold them,
+  /// including one Android restores after a reinstall. Only rows still exactly
+  /// as created go: one the user has changed is theirs and stays. Balances are
+  /// left alone because these never moved one.
+  Future<void> _removeFormerSamples(Database db) async {
+    for (var i = 0; i < _formerSamples.length; i++) {
+      final s = _formerSamples[i];
+      await db.rawDelete(
+        'DELETE FROM $_tableName WHERE id = ? AND title = ? AND amount = ? '
+        'AND type = ? AND category = ? '
+        'AND ${s.note == null ? 'note IS NULL' : 'note = ?'} '
+        'AND balance_applied = 0 AND sms_body IS NULL '
+        'AND lend_borrow_id IS NULL',
+        [
+          i + 1,
+          s.title,
+          s.amount,
+          s.type,
+          s.category,
+          if (s.note != null) s.note,
+        ],
+      );
     }
   }
 
-  Future<void> _seedSampleData(Database db) async {
-    final now = DateTime.now();
-    // Seed sample wallets
-    await _seedSampleWallets(db);
-    final samples = [
-      {
-        'title': 'Salary',
-        'amount': 120000.0,
-        'type': 'income',
-        'category': 'Salary',
-        'date': DateTime(now.year, now.month, 1).toIso8601String(),
-        'note': 'Monthly salary',
-        'created_at': DateTime.now().toIso8601String(),
-      },
-      {
-        'title': 'Freelance Work',
-        'amount': 20000.0,
-        'type': 'income',
-        'category': 'Freelance',
-        'date': DateTime(now.year, now.month, 1).toIso8601String(),
-        'note': 'Client project',
-        'created_at': DateTime.now().toIso8601String(),
-      },
-      {
-        'title': 'Electricity Bill',
-        'amount': 2500.0,
-        'type': 'expense',
-        'category': 'Bills',
-        'date': DateTime(now.year, now.month, 2).toIso8601String(),
-        'note': null,
-        'created_at': DateTime.now().toIso8601String(),
-      },
-      {
-        'title': 'Transport',
-        'amount': 300.0,
-        'type': 'expense',
-        'category': 'Transport',
-        'date': DateTime(now.year, now.month, now.day - 1 < 1 ? 1 : now.day - 1)
-            .toIso8601String(),
-        'note': 'Auto rickshaw',
-        'created_at': DateTime.now().toIso8601String(),
-      },
-      {
-        'title': 'Food',
-        'amount': 500.0,
-        'type': 'expense',
-        'category': 'Food',
-        'date': now.toIso8601String(),
-        'note': 'Lunch',
-        'created_at': DateTime.now().toIso8601String(),
-      },
-    ];
-
-    for (final sample in samples) {
-      await db.insert(_tableName, sample);
-    }
+  Future<void> _seedCashWallet(DatabaseExecutor db) async {
+    await db.insert('wallets', {
+      'name': 'Cash',
+      'type': 'cash',
+      'balance': 0.0,
+      'icon_code_point': Icons.account_balance_wallet_rounded.codePoint,
+      'color_value': 0xFF00B894,
+      'note': null,
+      'include_in_total': 1,
+      'status': 'available',
+      'created_at': DateTime.now().toIso8601String(),
+    });
   }
 
   // ─── CRUD ────────────────────────────────────────────────────────────────────
 
-  Future<int> insertTransaction(TransactionModel tx) async {
+  // Adding, changing and removing a transaction also moves its account's
+  // balance, in the same database transaction. Callers must not adjust it.
+
+  Future<int> insertTransaction(TransactionModel tx, {int? goalId}) async {
     final db = await database;
-    final map = tx.toMap();
-    map['created_at'] = DateTime.now().toIso8601String();
-    return db.insert(_tableName, map,
-        conflictAlgorithm: ConflictAlgorithm.replace);
+    final id = await db.transaction((txn) async {
+      final wallet = await _walletNamed(txn, tx.walletName);
+      final applies = wallet != null && BalanceRules.movesBalance(tx, wallet);
+      final map = tx.toMap()
+        ..['created_at'] = DateTime.now().toIso8601String()
+        ..['balance_applied'] = applies ? 1 : 0;
+      if (goalId != null) map['goal_id'] = goalId;
+      final id = await txn.insert(_tableName, map,
+          conflictAlgorithm: ConflictAlgorithm.replace);
+      if (applies) await _addToBalance(txn, tx.walletName, tx.signedAmount);
+      return id;
+    });
+    balanceRevision.value++;
+    return id;
   }
 
   Future<int> updateTransaction(TransactionModel tx) async {
     final db = await database;
-    return db.update(
-      _tableName,
-      tx.toMap(),
-      where: 'id = ?',
-      whereArgs: [tx.id],
+    final count = await db.transaction((txn) async {
+      final rows =
+          await txn.query(_tableName, where: 'id = ?', whereArgs: [tx.id]);
+      if (rows.isEmpty) return 0;
+      final old = TransactionModel.fromMap(rows.first);
+      final applied = _balanceApplied(rows.first);
+      var applies = applied;
+      if (tx.walletName != old.walletName) {
+        final wallet = await _walletNamed(txn, tx.walletName);
+        applies = wallet != null && BalanceRules.movesBalance(tx, wallet);
+      }
+      if (applied) {
+        await _addToBalance(txn, old.walletName, -old.signedAmount);
+      }
+      if (applies) await _addToBalance(txn, tx.walletName, tx.signedAmount);
+      await _syncGoalSaving(txn, rows.first, tx);
+      return txn.update(
+        _tableName,
+        tx.toMap()..['balance_applied'] = applies ? 1 : 0,
+        where: 'id = ?',
+        whereArgs: [tx.id],
+      );
+    });
+    balanceRevision.value++;
+    return count;
+  }
+
+  Future<int> deleteTransaction(int id) => _deleteTransactions('id = ?', [id]);
+
+  Future<void> deleteTransactionsByLendBorrowId(int lendBorrowId) =>
+      _deleteTransactions('lend_borrow_id = ?', [lendBorrowId]);
+
+  Future<void> deleteTransactionsByGoalId(int goalId) =>
+      _deleteTransactions('goal_id = ?', [goalId]);
+
+  Future<int> _deleteTransactions(String where, List<Object> args) async {
+    final db = await database;
+    final count = await db.transaction((txn) async {
+      final rows =
+          await txn.query(_tableName, where: where, whereArgs: args);
+      for (final row in rows) {
+        if (_balanceApplied(row)) {
+          final old = TransactionModel.fromMap(row);
+          await _addToBalance(txn, old.walletName, -old.signedAmount);
+        }
+        await _syncGoalSaving(txn, row, null);
+      }
+      return txn.delete(_tableName, where: where, whereArgs: args);
+    });
+    balanceRevision.value++;
+    return count;
+  }
+
+  Future<List<TransactionModel>> getTransactionsByLendBorrowId(
+      int lendBorrowId) async {
+    final db = await database;
+    final rows = await db.query(_tableName,
+        where: 'lend_borrow_id = ?', whereArgs: [lendBorrowId], orderBy: 'id');
+    return rows.map(TransactionModel.fromMap).toList();
+  }
+
+  static bool _balanceApplied(Map<String, Object?> row) =>
+      (row['balance_applied'] as int? ?? 1) == 1;
+
+  Future<WalletModel?> _walletNamed(DatabaseExecutor db, String name) async {
+    if (name.isEmpty) return null;
+    final rows = await db.query('wallets',
+        where: 'name = ?', whereArgs: [name], orderBy: 'created_at', limit: 1);
+    return rows.isEmpty ? null : WalletModel.fromMap(rows.first);
+  }
+
+  /// Does nothing when no account is called [name].
+  Future<void> _addToBalance(
+      DatabaseExecutor db, String name, double change) async {
+    await db.rawUpdate(
+      'UPDATE wallets SET balance = balance + ? WHERE id = '
+      '(SELECT id FROM wallets WHERE name = ? ORDER BY created_at LIMIT 1)',
+      [change, name],
     );
   }
 
-  Future<int> deleteTransaction(int id) async {
-    final db = await database;
-    return db.delete(_tableName, where: 'id = ?', whereArgs: [id]);
-  }
-
-  Future<void> deleteTransactionsByLendBorrowId(int lendBorrowId) async {
-    final db = await database;
-    await db.delete(_tableName,
-        where: 'lend_borrow_id = ?', whereArgs: [lendBorrowId]);
+  /// Keeps a goal's saved total in step when its savings transaction [row] is
+  /// changed to [updated], or removed (null).
+  Future<void> _syncGoalSaving(DatabaseExecutor db, Map<String, Object?> row,
+      TransactionModel? updated) async {
+    final goalId = row['goal_id'] as int?;
+    if (goalId == null) return;
+    final oldAmount = (row['amount'] as num).toDouble();
+    const match = 'SELECT id FROM goal_savings '
+        'WHERE goal_id = ? AND amount = ? AND date = ? LIMIT 1';
+    final args = <Object>[goalId, oldAmount, row['date'] as String];
+    if (updated == null) {
+      await db.rawDelete('DELETE FROM goal_savings WHERE id = ($match)', args);
+    } else {
+      await db.rawUpdate(
+        'UPDATE goal_savings SET amount = ?, date = ? WHERE id = ($match)',
+        [updated.amount, updated.date.toIso8601String(), ...args],
+      );
+    }
+    await db.rawUpdate(
+      'UPDATE goals SET saved_amount = saved_amount + ? WHERE id = ?',
+      [(updated?.amount ?? 0) - oldAmount, goalId],
+    );
   }
 
   Future<void> clearAllTransactions() async {
@@ -583,9 +737,16 @@ class DatabaseService {
   Future<void> clearAllWallets() async {
     final db = await database;
     await db.delete('wallets', where: 'name != ?', whereArgs: ['Cash']);
-    await db
-        .rawUpdate('UPDATE wallets SET balance = 0 WHERE name = ?', ['Cash']);
+    await db.rawUpdate(
+        'UPDATE wallets SET balance = 0, bank = NULL, account_last4 = NULL, '
+        'balance_updated_at = NULL WHERE name = ?',
+        ['Cash']);
     await db.delete('wallet_transfers');
+    // Cash may have been renamed or removed; never leave no account at all.
+    final left = Sqflite.firstIntValue(
+            await db.rawQuery('SELECT COUNT(*) FROM wallets')) ??
+        0;
+    if (left == 0) await _seedCashWallet(db);
   }
 
   // ─── Queries ─────────────────────────────────────────────────────────────────
@@ -645,23 +806,16 @@ class DatabaseService {
 
   // ─── Aggregates ───────────────────────────────────────────────────────────────
 
-  Future<double> getTotalBalance() async {
-    final db = await database;
-    final incomeResult = await db.rawQuery(
-        "SELECT COALESCE(SUM(amount), 0) as total FROM $_tableName WHERE type = 'income'");
-    final expenseResult = await db.rawQuery(
-        "SELECT COALESCE(SUM(amount), 0) as total FROM $_tableName WHERE type = 'expense'");
-    final income = (incomeResult.first['total'] as num).toDouble();
-    final expense = (expenseResult.first['total'] as num).toDouble();
-    return income - expense;
-  }
-
   Future<double> getMonthlyIncome(int year, int month) async {
     final db = await database;
     final start = DateTime(year, month, 1).toIso8601String();
     final end = DateTime(year, month + 1, 1).toIso8601String();
     final result = await db.rawQuery(
-      "SELECT COALESCE(SUM(amount), 0) as total FROM $_tableName WHERE type = 'income' AND date >= ? AND date < ?",
+      // Borrowed money and repayments are not income.
+      "SELECT COALESCE(SUM(amount), 0) as total FROM $_tableName "
+      "WHERE type = 'income' AND date >= ? AND date < ? "
+      "AND (lend_borrow_id IS NULL) "
+      "AND category NOT IN ('Lent', 'Borrowed')",
       [start, end],
     );
     return (result.first['total'] as num).toDouble();
@@ -857,6 +1011,16 @@ class DatabaseService {
     return db.delete('goals', where: 'id = ?', whereArgs: [id]);
   }
 
+  /// How much of a goal's savings has a transaction that can be undone.
+  Future<double> getGoalLinkedTotal(int goalId) async {
+    final db = await database;
+    final result = await db.rawQuery(
+        'SELECT COALESCE(SUM(amount), 0) as total FROM $_tableName '
+        'WHERE goal_id = ?',
+        [goalId]);
+    return (result.first['total'] as num).toDouble();
+  }
+
   Future<List<GoalModel>> getAllGoals() async {
     final db = await database;
     final rows = await db.query('goals', orderBy: 'created_at DESC');
@@ -923,10 +1087,25 @@ class DatabaseService {
         conflictAlgorithm: ConflictAlgorithm.replace);
   }
 
+  /// A new name is carried over to everything filed under the old one.
   Future<int> updateWallet(WalletModel wallet) async {
     final db = await database;
-    return db.update('wallets', wallet.toMap(),
-        where: 'id = ?', whereArgs: [wallet.id]);
+    return db.transaction((txn) async {
+      final before = await txn.query('wallets',
+          columns: ['name'], where: 'id = ?', whereArgs: [wallet.id]);
+      final count = await txn.update('wallets', wallet.toMap(),
+          where: 'id = ?', whereArgs: [wallet.id]);
+      if (before.isEmpty) return count;
+      final oldName = before.first['name'] as String;
+      if (oldName.isEmpty || oldName == wallet.name) return count;
+      // Another account still using the old name keeps its entries.
+      if (await _walletNamed(txn, oldName) != null) return count;
+      for (final table in [_tableName, 'goals', 'lend_borrow', _draftsTable]) {
+        await txn.update(table, {'wallet_name': wallet.name},
+            where: 'wallet_name = ?', whereArgs: [oldName]);
+      }
+      return count;
+    });
   }
 
   Future<int> deleteWallet(int id) async {
@@ -1089,7 +1268,10 @@ class DatabaseService {
     final catRows = await db
         .query('budget_categories', where: 'budget_id = ?', whereArgs: [id]);
     final cats = catRows.map(BudgetCategoryAllocation.fromMap).toList();
-    return BudgetModel.fromMap(row, cats);
+    final budget = BudgetModel.fromMap(row, cats);
+    // An empty budget records that the user removed it from that month on.
+    if (budget.totalAmount <= 0 && cats.isEmpty) return null;
+    return budget;
   }
 
   Future<BudgetModel?> getLatestBudget() async {

@@ -9,6 +9,7 @@ import '../providers/transaction_provider.dart';
 import '../providers/category_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/wallet_provider.dart';
+import '../widgets/linked_record_dialog.dart';
 import 'add_transaction_screen.dart';
 import '../widgets/ui_kit.dart';
 
@@ -29,6 +30,23 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
   void initState() {
     super.initState();
     _tx = widget.transaction;
+  }
+
+  /// True when this belongs to a lend record, which is where it is changed.
+  Future<bool> _handledByRecord() async {
+    if (!await redirectIfLoanLinked(context, _tx)) return false;
+    if (!mounted) return true;
+    // The record may have changed or removed this transaction meanwhile.
+    final provider = context.read<TransactionProvider>();
+    await provider.loadAll();
+    if (!mounted) return true;
+    final matches = provider.allTransactions.where((e) => e.id == _tx.id);
+    if (matches.isEmpty) {
+      Navigator.of(context).pop(true);
+    } else {
+      setState(() => _tx = matches.first);
+    }
+    return true;
   }
 
   void _showOptions() {
@@ -73,6 +91,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                     style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
                 onTap: () async {
                   Navigator.pop(context);
+                  if (await _handledByRecord() || !mounted) return;
                   final result = await Navigator.of(context).push<bool>(
                     MaterialPageRoute(
                       builder: (_) => AddTransactionScreen(
@@ -108,6 +127,7 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                         color: AppColors.expense, fontWeight: FontWeight.w500)),
                 onTap: () async {
                   Navigator.pop(context);
+                  if (await _handledByRecord() || !mounted) return;
                   final confirm = await showDialog<bool>(
                     context: context,
                     builder: (ctx) => AlertDialog(

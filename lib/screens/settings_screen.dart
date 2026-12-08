@@ -5,6 +5,9 @@ import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
 import '../models/transaction_model.dart';
+import '../providers/sms_draft_provider.dart';
+import '../services/notification_service.dart';
+import '../services/sms_capture_service.dart';
 import '../providers/budget_provider.dart';
 import '../providers/goal_provider.dart';
 import '../providers/investment_provider.dart';
@@ -270,8 +273,8 @@ class _SettingsScreenState extends State<SettingsScreen>
             )),
         content: Text(
           'This permanently deletes your transactions, accounts, budgets, '
-          'goals, lends and borrows, salary plans, OT logs and investments from this '
-          "phone. It can't be undone.",
+          'goals, lends and borrows, salary plans, OT logs, investments and '
+          "captured bank messages from this phone. It can't be undone.",
           style: GoogleFonts.inter(
             fontSize: 15,
             height: 1.4,
@@ -312,6 +315,12 @@ class _SettingsScreenState extends State<SettingsScreen>
       await context.read<OtnProvider>().clearAllData();
       if (!context.mounted) return;
       await context.read<InvestmentProvider>().clearAllData();
+      if (!context.mounted) return;
+      // Messages still queued by the receiver go too, then the drafts.
+      await SmsCaptureService.clearPendingCaptures();
+      if (!context.mounted) return;
+      await context.read<SmsDraftProvider>().clearAllDrafts();
+      await NotificationService.instance.replan();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

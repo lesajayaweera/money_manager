@@ -226,7 +226,18 @@ class BudgetProvider extends ChangeNotifier {
     final y = _selectedMonth.year, m = _selectedMonth.month;
     if (total <= 0 && cats.isEmpty) {
       // Nothing left: remove this month's own budget if it has one.
-      if (b.id != null) await _db.deleteBudget(b.id!);
+      final own = await _db.getBudgetByMonth(y, m);
+      if (own != null) await _db.deleteBudget(own.id!);
+      // An earlier budget would repeat into this month again, so record
+      // that from this month there is none.
+      if (await _db.getEffectiveBudget(y, m) != null) {
+        await _db.insertBudget(BudgetModel(
+          totalAmount: 0,
+          startDate: DateTime(y, m, 1),
+          categories: const [],
+          createdAt: DateTime.now().toIso8601String(),
+        ));
+      }
       await loadBudgets();
       return null;
     }

@@ -59,6 +59,11 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => AddEditWalletScreen(wallet: wallet)),
     );
+    // Leave this page when the account was deleted there.
+    if (!mounted || wallet.id == null) return;
+    if (context.read<WalletProvider>().findById(wallet.id!) == null) {
+      Navigator.of(context).pop();
+    }
   }
 
   Future<void> _openTransfer(WalletModel wallet) async {

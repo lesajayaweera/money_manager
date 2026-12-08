@@ -393,7 +393,7 @@ class _WelcomePage extends StatelessWidget {
             _PreviewRow(
               icon: shopping?.icon ?? Icons.shopping_bag_rounded,
               color: shopping?.color ?? AppColors.catOther,
-              title: 'KEELLS SUPER NUGEGODA',
+              title: 'KEELLS SUPER',
               detail: 'HNB · ••4821 · Shopping',
               amount: money(2450),
             ),
@@ -447,45 +447,54 @@ class _PreviewRow extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Row(
         children: [
-          CategoryBadge(icon: icon, color: color, size: 44),
-          const SizedBox(width: 16),
+          CategoryBadge(icon: icon, color: color, size: 40),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: AppUi.textPrimary(context),
-                  ),
+                // The amount shares the title's line only, so the detail
+                // below it has the full width on narrow screens.
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: AppUi.textPrimary(context),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      amount,
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: income
+                            ? (AppUi.isDark(context)
+                                ? AppColors.income
+                                : const Color(0xFF00775F))
+                            : AppUi.textPrimary(context),
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 2),
                 Text(
                   detail,
-                  maxLines: 1,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                       fontSize: 14, color: AppUi.textSecondary(context)),
                 ),
               ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            amount,
-            style: GoogleFonts.inter(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: income
-                  ? (AppUi.isDark(context)
-                      ? AppColors.income
-                      : const Color(0xFF00775F))
-                  : AppUi.textPrimary(context),
-              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],

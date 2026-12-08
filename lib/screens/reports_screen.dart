@@ -503,7 +503,7 @@ class _OverviewTabState extends State<_OverviewTab> {
 
   @override
   Widget build(BuildContext context) {
-    final all = context.watch<TransactionProvider>().allTransactions;
+    final all = context.watch<TransactionProvider>().spendingTransactions;
     final symbol = context.watch<SettingsProvider>().currencySymbol;
     final walletProvider = context.watch<WalletProvider>();
     final wallets = walletProvider.wallets;
@@ -1436,7 +1436,7 @@ class _CategoriesTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final all = context.watch<TransactionProvider>().allTransactions;
+    final all = context.watch<TransactionProvider>().spendingTransactions;
     final symbol = context.watch<SettingsProvider>().currencySymbol;
     context.watch<CategoryProvider>();
 
@@ -1629,6 +1629,7 @@ class _DailyTab extends StatelessWidget {
       final d = DateTime(t.date.year, t.date.month, t.date.day);
       final day = byDay.putIfAbsent(d, _DayTotals.new);
       day.count++;
+      if (t.isLoan) continue; // listed, but not spent or earned
       if (t.isExpense) day.spent += t.amount;
       if (t.isIncome) day.earned += t.amount;
     }
@@ -2115,7 +2116,7 @@ class _TipsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final txs = context.watch<TransactionProvider>().allTransactions;
+    final txs = context.watch<TransactionProvider>().spendingTransactions;
     final budgets = context.watch<BudgetProvider>();
     final insights = InsightsService.generateInsights(
       txs,

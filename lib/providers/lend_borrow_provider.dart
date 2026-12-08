@@ -69,16 +69,7 @@ class LendBorrowProvider extends ChangeNotifier {
       await _db.updateLendBorrow(linked);
       _entries.insert(0, linked);
 
-      // 4. Update wallet balance for the initial amount
-      if (entry.walletName != null && entry.walletName!.isNotEmpty) {
-        await _adjustWalletBalance(
-          entry.walletName!,
-          entry.amount,
-          deduct: entry.isLent,
-        );
-      }
-
-      // 5. If there is an accumulated amount, record it as a repayment immediately
+      // 4. If there is an accumulated amount, record it as a repayment immediately
       if (entry.accumulatedAmount > 0) {
         await _recordRepayment(linked, entry.accumulatedAmount, 'Initial repayment');
       }
@@ -91,17 +82,18 @@ class LendBorrowProvider extends ChangeNotifier {
     }
   }
 
-  /// Updates an existing lend/borrow entry.
-  /// Handles changes to both total amount and accumulated amount.
-  Future<void> updateEntry(LendBorrowModel entry) async {
+  /// Updates an existing lend/borrow entry and the transactions it made.
+  /// A change to the amount paid back is recorded as a new repayment, into
+  /// [repaymentWallet] when given, else the entry's own account.
+  Future<void> updateEntry(LendBorrowModel entry,
+      {String? repaymentWallet}) async {
     try {
       final existing = _entries.firstWhere(
         (e) => e.id == entry.id,
         orElse: () => entry,
       );
-
-      final amountChanged = existing.amount != entry.amount;
-      final accumulatedDiff = entry.accumulatedAmount - existing.accumulatedAmount;
+      final accumulatedDiff =
+          entry.accumulatedAmount - existing.accumulatedAmount;
 
       // 1. Update the DB record
       await _db.updateLendBorrow(entry);
@@ -111,42 +103,16 @@ class LendBorrowProvider extends ChangeNotifier {
         notifyListeners();
       }
 
-      // 2. If total amount changed, update the original mirror transaction
-      if (amountChanged && existing.transactionId != null) {
-        final oldTx = TransactionModel(
-          id: existing.transactionId,
-          title: entry.isLent
-              ? 'Lent to ${entry.personName}'
-              : 'Borrowed from ${entry.personName}',
-          amount: entry.amount,
-          type: entry.isLent ? TransactionType.expense : TransactionType.income,
-          category: entry.isLent ? 'Lent' : 'Borrowed',
-          date: entry.date,
-          note: entry.note,
-          walletName: entry.walletName ?? '',
-          lendBorrowId: entry.id,
-        );
-        await _db.updateTransaction(oldTx);
+      // 2. Bring its transactions in line with the new details
+      await _syncLinkedTransactions(existing, entry);
 
-        // Fix wallet balance for the total amount difference
-        if (entry.walletName != null && entry.walletName!.isNotEmpty) {
-          final diff = entry.amount - existing.amount;
-          if (diff != 0) {
-            await _adjustWalletBalance(
-              entry.walletName!,
-              diff.abs(),
-              deduct: entry.isLent ? diff > 0 : diff < 0,
-            );
-          }
-        }
-      }
-
-      // 3. If accumulated amount changed, record a new partial settlement transaction
+      // 3. Record the change in what has been paid back
       if (accumulatedDiff != 0) {
         await _recordRepayment(
           entry,
           accumulatedDiff.abs(),
           accumulatedDiff > 0 ? 'Repayment update' : 'Repayment reversal',
+          walletName: repaymentWallet,
           isReversal: accumulatedDiff < 0,
         );
       }
@@ -157,50 +123,91 @@ class LendBorrowProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> _recordRepayment(LendBorrowModel entry, double amount, String note, {bool isReversal = false}) async {
-    // If it's a normal repayment:
-    // Lent -> getting back -> income
-    // Borrowed -> paying back -> expense
-    // If it's a reversal (accumulatedAmount decreased), do the opposite.
-    final bool isIncome = entry.isLent ? !isReversal : isReversal;
+  Future<void> _syncLinkedTransactions(
+      LendBorrowModel existing, LendBorrowModel entry) async {
+    if (entry.id == null) return;
+    final type = entry.isLent ? TransactionType.expense : TransactionType.income;
+    final category = entry.isLent ? 'Lent' : 'Borrowed';
+    // Money only moves between accounts when the user picks a different one.
+    final accountChanged =
+        (existing.walletName ?? '') != (entry.walletName ?? '');
+    final wordingChanged = existing.type != entry.type ||
+        existing.personName != entry.personName;
 
-    final tx = TransactionModel(
-      title: entry.isLent
-          ? (isReversal ? 'Reversed repayment from ${entry.personName}' : 'Received from ${entry.personName}')
-          : (isReversal ? 'Reversed repayment to ${entry.personName}' : 'Repaid to ${entry.personName}'),
-      amount: amount,
-      type: isIncome ? TransactionType.income : TransactionType.expense,
-      category: entry.isLent ? 'Lent' : 'Borrowed',
-      date: DateTime.now(),
-      note: note,
-      walletName: entry.walletName ?? '',
-      lendBorrowId: entry.id,
-    );
-    await _db.insertTransaction(tx);
-
-    // Wallet balance
-    if (entry.walletName != null && entry.walletName!.isNotEmpty) {
-      await _adjustWalletBalance(
-        entry.walletName!,
-        amount,
-        deduct: !isIncome, // if it's expense, deduct. if income, credit.
-      );
+    for (final tx in await _db.getTransactionsByLendBorrowId(entry.id!)) {
+      if (tx.id == existing.transactionId) {
+        await _db.updateTransaction(TransactionModel(
+          id: tx.id,
+          title: entry.isLent
+              ? 'Lent to ${entry.personName}'
+              : 'Borrowed from ${entry.personName}',
+          amount: entry.amount,
+          type: type,
+          category: category,
+          date: entry.date,
+          note: entry.note,
+          walletName: accountChanged ? entry.walletName ?? '' : tx.walletName,
+          lendBorrowId: entry.id,
+        ));
+      } else if (wordingChanged) {
+        // A repayment keeps its amount, date and account.
+        final isReversal = tx.title.startsWith('Reversed');
+        await _db.updateTransaction(tx.copyWith(
+          title: _repaymentTitle(entry, isReversal),
+          type: _repaymentType(entry, isReversal),
+          category: category,
+        ));
+      }
     }
   }
 
-  /// Adds a new repayment to the entry.
-  Future<void> addRepayment(int entryId, double amount, {String? walletName, String? note}) async {
+  static String _repaymentTitle(LendBorrowModel entry, bool isReversal) {
+    final name = entry.personName;
+    if (entry.isLent) {
+      return isReversal
+          ? 'Reversed repayment from $name'
+          : 'Received from $name';
+    }
+    return isReversal ? 'Reversed repayment to $name' : 'Repaid to $name';
+  }
+
+  /// Getting lent money back is money in; paying a debt is money out. A
+  /// reversal is the opposite.
+  static TransactionType _repaymentType(
+      LendBorrowModel entry, bool isReversal) {
+    final isIncome = entry.isLent ? !isReversal : isReversal;
+    return isIncome ? TransactionType.income : TransactionType.expense;
+  }
+
+  Future<void> _recordRepayment(
+    LendBorrowModel entry,
+    double amount,
+    String note, {
+    String? walletName,
+    bool isReversal = false,
+  }) async {
+    await _db.insertTransaction(TransactionModel(
+      title: _repaymentTitle(entry, isReversal),
+      amount: amount,
+      type: _repaymentType(entry, isReversal),
+      category: entry.isLent ? 'Lent' : 'Borrowed',
+      date: DateTime.now(),
+      note: note,
+      walletName: walletName ?? entry.walletName ?? '',
+      lendBorrowId: entry.id,
+    ));
+  }
+
+  /// Adds a new repayment to the entry, into or out of [walletName]. The
+  /// entry keeps the account the money first moved through.
+  Future<void> addRepayment(int entryId, double amount,
+      {String? walletName}) async {
     try {
       final entry = _entries.firstWhere((e) => e.id == entryId);
-      final newAccumulated = entry.accumulatedAmount + amount;
-      
-      final updatedEntry = entry.copyWith(
-        accumulatedAmount: newAccumulated,
-        // Override wallet name if provided during repayment
-        walletName: walletName ?? entry.walletName,
+      await updateEntry(
+        entry.copyWith(accumulatedAmount: entry.accumulatedAmount + amount),
+        repaymentWallet: walletName,
       );
-      
-      await updateEntry(updatedEntry);
     } catch (e) {
       _error = e.toString();
       notifyListeners();
@@ -208,37 +215,11 @@ class LendBorrowProvider extends ChangeNotifier {
     }
   }
 
-  /// Deletes an entry AND its linked mirror + all settlement transactions.
-  /// Reverses the wallet balance completely.
+  /// Deletes an entry and its transactions, each of which gives back what it
+  /// moved to the account it moved it from.
   Future<void> deleteEntry(int id) async {
     try {
-      final entry = _entries.firstWhere((e) => e.id == id);
-
-      // 1. Delete all linked transactions (the original + all partial repayments)
       await _db.deleteTransactionsByLendBorrowId(id);
-
-      // 2. Reverse net wallet balance
-      // Net amount deducted from wallet originally = entry.amount (deducted if lent) - entry.accumulatedAmount (credited if lent)
-      if (entry.walletName != null && entry.walletName!.isNotEmpty) {
-        final netImpact = entry.amount - entry.accumulatedAmount;
-        if (netImpact > 0) {
-          // E.g. Lent 5000, Accumulated 2000. Net impact = 3000 deducted. We need to credit back 3000.
-          await _adjustWalletBalance(
-            entry.walletName!,
-            netImpact,
-            deduct: !entry.isLent, // reverse of original
-          );
-        } else if (netImpact < 0) {
-          // E.g. Lent 5000, Accumulated 6000. Net impact = -1000 deducted (so 1000 credited). We need to deduct 1000.
-          await _adjustWalletBalance(
-            entry.walletName!,
-            netImpact.abs(),
-            deduct: entry.isLent,
-          );
-        }
-      }
-
-      // 3. Delete the lend/borrow entry
       await _db.deleteLendBorrow(id);
       _entries.removeWhere((e) => e.id == id);
       notifyListeners();
@@ -258,23 +239,6 @@ class LendBorrowProvider extends ChangeNotifier {
       _error = e.toString();
       notifyListeners();
     }
-  }
-
-  // ─── Private Helpers ──────────────────────────────────────────────────────
-
-  Future<void> _adjustWalletBalance(
-    String walletName,
-    double amount, {
-    required bool deduct,
-  }) async {
-    final wallets = await _db.getAllWallets();
-    final matches = wallets.where((w) => w.name == walletName).toList();
-    if (matches.isEmpty) return;
-    final w = matches.first;
-    final updated = w.copyWith(
-      balance: deduct ? w.balance - amount : w.balance + amount,
-    );
-    await _db.updateWallet(updated);
   }
 
   void _setLoading(bool value) {

@@ -10,6 +10,7 @@ import '../models/category_model.dart';
 import '../models/sms_draft_model.dart';
 import '../models/transaction_model.dart';
 import '../models/wallet_model.dart';
+import '../services/balance_rules.dart';
 import '../providers/category_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/sms_draft_provider.dart';
@@ -95,7 +96,8 @@ class _SmsReviewInboxScreenState extends State<SmsReviewInboxScreen> {
             await walletProvider.transferBetweenWallets(
               fromId: from.id!,
               toId: to.id!,
-              adjustFrom: !from.tracksSms,
+              adjustFrom: !BalanceRules.alreadyCounted(
+                  from, d.transactionDate ?? DateTime.now()),
               amount: d.amount,
               date: d.transactionDate ?? DateTime.now(),
               note: SmsDraftProvider.describe(d),
@@ -736,7 +738,8 @@ class _ReviewSheetState extends State<_ReviewSheet> {
         await walletProvider.transferBetweenWallets(
           fromId: from.id!,
           toId: to.id!,
-          adjustFrom: !from.tracksSms,
+          adjustFrom:
+              !BalanceRules.alreadyCounted(from, _date ?? DateTime.now()),
           amount: _amount,
           date: _date ?? DateTime.now(),
           note: SmsDraftProvider.describe(updated),

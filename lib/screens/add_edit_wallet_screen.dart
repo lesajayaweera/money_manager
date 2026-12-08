@@ -5,7 +5,11 @@ import 'package:provider/provider.dart';
 
 import '../core/constants/app_colors.dart';
 import '../models/wallet_model.dart';
+import '../providers/goal_provider.dart';
+import '../providers/lend_borrow_provider.dart';
 import '../providers/settings_provider.dart';
+import '../providers/sms_draft_provider.dart';
+import '../providers/transaction_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../services/sms_parser.dart';
 import '../widgets/form_rows.dart';
@@ -153,8 +157,10 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
         balanceUpdatedAt: typedNew ? DateTime.now() : old.balanceUpdatedAt,
       );
 
-      if (_isEditMode) {
+      if (old != null) {
         await provider.updateWallet(wallet);
+        // Entries filed under the old name now carry the new one.
+        if (old.name != name && mounted) await _reloadNames();
       } else {
         await provider.addWallet(wallet);
       }
@@ -163,6 +169,60 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
       _showMessage('Could not save the account: $e');
     } finally {
       if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
+  Future<void> _reloadNames() async {
+    final transactions = context.read<TransactionProvider>();
+    final loans = context.read<LendBorrowProvider>();
+    final goals = context.read<GoalProvider>();
+    final drafts = context.read<SmsDraftProvider>();
+    await transactions.loadAll();
+    await loans.loadEntries();
+    await goals.loadGoals();
+    await drafts.refresh();
+  }
+
+  Future<void> _delete() async {
+    final wallet = widget.wallet!;
+    final provider = context.read<WalletProvider>();
+    if (provider.wallets.length <= 1) {
+      _showMessage('Keep at least one account. Add another one first.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete ${wallet.name}?',
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+        content: Text(
+          'Its transactions stay in your history. Transfers to and from it '
+          "are removed, and other accounts keep their balances. You can't "
+          'undo this.',
+          style: GoogleFonts.inter(fontSize: 15, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('Delete',
+                style: GoogleFonts.inter(
+                    fontWeight: FontWeight.w700,
+                    color: AppUi.errorText(context))),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final navigator = Navigator.of(context);
+    try {
+      await provider.deleteWallet(wallet.id!);
+      navigator.pop(true);
+    } catch (e) {
+      _showMessage('Could not delete the account: $e');
     }
   }
 
@@ -200,6 +260,19 @@ class _AddEditWalletScreenState extends State<AddEditWalletScreen> {
           ),
         ),
         centerTitle: true,
+        actions: [
+          if (_isEditMode)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton(
+                tooltip: 'Delete account',
+                style: AppUi.roundIconStyle(context),
+                icon: Icon(Icons.delete_outline_rounded,
+                    size: 20, color: AppUi.errorText(context)),
+                onPressed: _delete,
+              ),
+            ),
+        ],
       ),
       body: ListView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,

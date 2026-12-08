@@ -6,7 +6,6 @@ import '../services/database_service.dart';
 enum TransactionFilter { all, income, expense, today, thisMonth }
 
 class DashboardSummary {
-  final double totalBalance;
   final double monthlyIncome;
   final double monthlyExpenses;
   final double remainingBudget;
@@ -18,7 +17,6 @@ class DashboardSummary {
   final double budgetSpent;
 
   const DashboardSummary({
-    required this.totalBalance,
     required this.monthlyIncome,
     required this.monthlyExpenses,
     required this.remainingBudget,
@@ -30,7 +28,6 @@ class DashboardSummary {
   bool get hasBudget => budgetLimit > 0;
 
   static const DashboardSummary zero = DashboardSummary(
-    totalBalance: 0,
     monthlyIncome: 0,
     monthlyExpenses: 0,
     remainingBudget: 0,
@@ -54,6 +51,10 @@ class TransactionProvider extends ChangeNotifier {
 
   List<TransactionModel> get allTransactions => _allTransactions;
   List<TransactionModel> get recentTransactions => _recentTransactions;
+
+  /// Everything that counts as income or spending: loans are left out.
+  List<TransactionModel> get spendingTransactions =>
+      _allTransactions.where((t) => !t.isLoan).toList();
   DashboardSummary get summary => _summary;
   bool get isLoading => _isLoading;
   String? get error => _error;
@@ -125,7 +126,6 @@ class TransactionProvider extends ChangeNotifier {
   Future<void> _loadSummary() async {
     final now = DateTime.now();
     final results = await Future.wait([
-      _db.getTotalBalance(),
       _db.getMonthlyIncome(now.year, now.month),
       _db.getMonthlyExpenses(now.year, now.month),
       _db.getTodaySpending(),
@@ -136,15 +136,14 @@ class TransactionProvider extends ChangeNotifier {
     // remaining-budget stat, so it matches the Budgets screen.
     final activeBudget = await _db.getEffectiveBudget(now.year, now.month);
     final budgetLimit = activeBudget?.totalAmount ?? 0.0;
-    final spentAmount = results[4];
+    final spentAmount = results[3];
     final remaining = budgetLimit == 0 ? 0.0 : (budgetLimit - spentAmount).clamp(0.0, budgetLimit);
 
     _summary = DashboardSummary(
-      totalBalance: results[0],
-      monthlyIncome: results[1],
-      monthlyExpenses: results[2],
+      monthlyIncome: results[0],
+      monthlyExpenses: results[1],
       remainingBudget: remaining,
-      todaySpending: results[3],
+      todaySpending: results[2],
       budgetLimit: budgetLimit,
       budgetSpent: spentAmount,
     );

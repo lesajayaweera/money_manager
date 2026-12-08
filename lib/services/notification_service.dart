@@ -162,8 +162,15 @@ class NotificationService {
   Future<void> _replan() async {
     if (!_ready) return;
     final prefs = await NotificationPrefs.load();
+    // A budget alert waiting for quiet hours to end is not part of the plan.
+    final waiting = (await _plugin.pendingNotificationRequests())
+        .where((p) => p.id == NotificationPlanner.budgetAlertId)
+        .firstOrNull;
     await _plugin.cancelAllPendingNotifications();
     if (!prefs.anyEnabled || !await isPermitted()) return;
+    if (waiting != null && prefs.budgetEnabled) {
+      await _restoreBudgetAlert(waiting, prefs);
+    }
 
     final sp = await SharedPreferences.getInstance();
     final symbol = sp.getString(_currencyKey) ?? 'Rs.';
@@ -203,6 +210,32 @@ class NotificationService {
       if (last != null && last.isAfter(DateTime.now())) {
         await sp.remove(PreferenceKeys.notifLastBudgetPaceAt);
       }
+    }
+  }
+
+  Future<void> _restoreBudgetAlert(
+      PendingNotificationRequest alert, NotificationPrefs prefs) async {
+    try {
+      final now = DateTime.now();
+      // Nothing to warn about once the budget is gone.
+      if (await DatabaseService.instance
+              .getEffectiveBudget(now.year, now.month) ==
+          null) {
+        return;
+      }
+      var when = NotificationPlanner.applyQuietHours(now, prefs);
+      if (!when.isAfter(now)) when = now.add(const Duration(minutes: 1));
+      await _plugin.zonedSchedule(
+        id: alert.id,
+        title: alert.title,
+        body: alert.body,
+        scheduledDate: tz.TZDateTime.from(when, tz.local),
+        notificationDetails: _details(NotificationKind.budget, alert.body ?? ''),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        payload: alert.payload,
+      );
+    } catch (e) {
+      debugPrint('Could not keep the budget alert: $e');
     }
   }
 

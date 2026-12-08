@@ -12,6 +12,7 @@ import '../providers/settings_provider.dart';
 import '../providers/wallet_provider.dart';
 import '../models/wallet_model.dart';
 import '../widgets/ui_kit.dart';
+import '../widgets/linked_record_dialog.dart';
 import 'transaction_detail_screen.dart';
 
 /// Timeline: one month at a time, with its net balance, income and expenses,
@@ -88,8 +89,8 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen>
             final filter = provider.activeFilter;
             final query = provider.searchQuery.toLowerCase();
 
-            // Month totals ignore filters/search and transfers.
-            final monthTxs = provider.allTransactions
+            // Month totals ignore filters/search, transfers and loans.
+            final monthTxs = provider.spendingTransactions
                 .where((t) => _inMonth(t.date))
                 .toList();
             final income = monthTxs
@@ -526,6 +527,7 @@ class _GroupedList extends StatelessWidget {
   }
 
   Future<void> _deleteTx(BuildContext context, TransactionModel tx) async {
+    if (await redirectIfLoanLinked(context, tx) || !context.mounted) return;
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(

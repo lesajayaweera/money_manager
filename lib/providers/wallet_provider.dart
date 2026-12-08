@@ -11,6 +11,27 @@ class WalletProvider extends ChangeNotifier {
   String? _error;
   double _thisMonthTransfers = 0;
 
+  WalletProvider() {
+    _db.balanceRevision.addListener(_reloadBalances);
+  }
+
+  @override
+  void dispose() {
+    _db.balanceRevision.removeListener(_reloadBalances);
+    super.dispose();
+  }
+
+  /// Picks up balances a saved transaction has just moved, without flashing
+  /// a loading state.
+  Future<void> _reloadBalances() async {
+    try {
+      _wallets = await _db.getAllWallets();
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Could not reload accounts: $e');
+    }
+  }
+
   List<WalletModel> get wallets => _wallets;
   List<WalletTransfer> get allTransfers => _allTransfers;
   bool get isLoading => _isLoading;
@@ -72,6 +93,8 @@ class WalletProvider extends ChangeNotifier {
     try {
       await _db.deleteWallet(id);
       _wallets = _wallets.where((w) => w.id != id).toList();
+      _allTransfers = await _db.getAllTransfers();
+      _thisMonthTransfers = await _db.getMonthlyTransfers();
       notifyListeners();
     } catch (e) {
       _error = e.toString();
@@ -103,8 +126,8 @@ class WalletProvider extends ChangeNotifier {
       );
       await _db.insertWalletTransfer(transfer);
 
-      // Update local balances
-      final list = List<WalletModel>.from(_wallets);
+      // Start from the stored balances: the ones held here may be a moment old.
+      final list = await _db.getAllWallets();
       final fromIdx = list.indexWhere((w) => w.id == fromId);
       final toIdx = list.indexWhere((w) => w.id == toId);
       if (fromIdx != -1 && adjustFrom) {

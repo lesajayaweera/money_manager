@@ -302,6 +302,51 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
     );
   }
 
+  /// Asks whether the money saved toward the goal goes back to the accounts
+  /// it came from, or stays recorded as spent.
+  Future<void> _confirmDelete() async {
+    final goals = context.read<GoalProvider>();
+    final symbol = context.read<SettingsProvider>().currencySymbol;
+    final saved = await goals.returnableSavings(_goal.id!);
+    if (!mounted) return;
+    final amount = CurrencyFormatter.format(saved, symbol: symbol);
+
+    // null: cancelled. true: put the money back.
+    final returnSavings = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Delete Goal',
+            style: GoogleFonts.inter(fontWeight: FontWeight.w700)),
+        content: Text(
+            saved > 0
+                ? 'Delete "${_goal.name}"? You saved $amount toward it. '
+                    'Return the money if it is still yours to spend, or keep '
+                    'the records if you have already used it.'
+                : 'Delete "${_goal.name}"? This cannot be undone.',
+            style: GoogleFonts.inter()),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel')),
+          if (saved > 0)
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Return money')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(saved > 0 ? 'Keep records' : 'Delete',
+                  style: GoogleFonts.inter(color: AppColors.expense))),
+        ],
+      ),
+    );
+    if (returnSavings == null || !mounted) return;
+    final transactions = context.read<TransactionProvider>();
+    final navigator = Navigator.of(context);
+    await goals.deleteGoal(_goal.id!, returnSavings: returnSavings);
+    await transactions.loadAll();
+    if (mounted) navigator.pop();
+  }
+
   void _showOptions() {
     showModalBottomSheet(
       context: context,
@@ -333,31 +378,7 @@ class _GoalDetailScreenState extends State<GoalDetailScreen> {
                         color: AppColors.expense, fontWeight: FontWeight.w500)),
                 onTap: () async {
                   Navigator.pop(context);
-                  final confirm = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: Text('Delete Goal',
-                          style:
-                              GoogleFonts.inter(fontWeight: FontWeight.w700)),
-                      content: Text(
-                          'Delete "${_goal.name}"? This cannot be undone.',
-                          style: GoogleFonts.inter()),
-                      actions: [
-                        TextButton(
-                            onPressed: () => Navigator.pop(ctx, false),
-                            child: const Text('Cancel')),
-                        TextButton(
-                            onPressed: () => Navigator.pop(ctx, true),
-                            child: Text('Delete',
-                                style: GoogleFonts.inter(
-                                    color: AppColors.expense))),
-                      ],
-                    ),
-                  );
-                  if (confirm == true && mounted) {
-                    await context.read<GoalProvider>().deleteGoal(_goal.id!);
-                    if (mounted) Navigator.pop(context);
-                  }
+                  await _confirmDelete();
                 },
               ),
             ],
